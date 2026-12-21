@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "ניהול הסעות",
+    "slug": "dispatch-ops",
+    "scheme": "dispatchops",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "@react-native-google-signin/google-signin",
+      "@react-native-community/datetimepicker",
+      "expo-build-properties"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "android": {
+      "package": "com.yechiel.dispatchops",
+      "googleServicesFile": "./google-services.json"
+    }
+  }
+}

@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ScrollView } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { useSession } from '../src/features/auth/useSession';
+import { listenTrips } from '../src/features/calendar/repository';
+import type { Trip, TripStatus } from '../src/features/calendar/trip';
+import { listenCustomers } from '../src/features/customers/repository';
+import type { Customer } from '../src/features/customers/repository';
+import { listenDrivers, listenVehicles } from '../src/features/fleet/repository';
+import type { Driver, Vehicle } from '../src/features/fleet/repository';
+import { listenBusinessSettings } from '../src/features/settings/repository';
+import type { BusinessSettings } from '../src/features/settings/repository';
+import { exportCsv, exportPdf, exportXlsx } from '../src/features/reports/export';
+import { buildReport, reportTypeLabels } from '../src/features/reports/reportData';
+import type { ReportType } from '../src/features/reports/reportData';
+import { firebaseConfigured } from '../src/lib/firebase';
+import { parseJerusalemDateTime } from '../src/lib/dateTime';
+
+type ExecutionFilter = 'all' | 'manual' | 'recurring';
+type StatusFilter = TripStatus | 'all';
+const tripStatusLabels: Record<TripStatus, string> = {
+  planned: 'מתוכננת',
+  confirmed: 'מאושרת',
+  in_progress: 'בביצוע',
+  completed: 'הושלמה',
+  cancelled: 'בוטלה',
+};
+const todayIsrael = () => {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const value = (type: 'year' | 'month' | 'day') => parts.find((part) => part.type === type)?.value ?? '';
+  return `${value('year')}-${value('month')}-${value('day')}`;
+};
+const addDays = (date: string, days: number) => {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+};
+const defaultStart = () => `${todayIsrael().slice(0, 7)}-01`;
+const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export default function ReportsScreen() {
+  const router = useRouter();
+  const { user, loading } = useSession();
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [settings, setSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month' });
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(todayIsrael);
+  const [appliedRange, setAppliedRange] = useState<{ start: string; end: string }>(() => ({ start: defaultStart(), end: todayIsrael() }));
+  const [customerFilter, setCustomerFilter] = useState('');
+  const [driverFilter, setDriverFilter] = useState('');
+  const [vehicleFilter, setVehicleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [executionFilter, setExecutionFilter] = useState<ExecutionFilter>('all');
+  const [reportType, setReportType] = useState<ReportType>('trips');
+  const [loadingData, setLoadingData] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState('');
+
+  const range = useMemo(() => {
+    const start = parseJerusalemDateTime(appliedRange.start, '00:00');
+    const end = parseJerusalemDateTime(addDays(appliedRange.end, 1), '00:00');
+    return start && end ? { start, end } : null;
+  }, [appliedRange]);
+
+  useEffect(() => {
+    if (!user) return;
+    const stopCustomers = listenCustomers(setCustomers, (cause) => setError(cause.message));
+    const stopDrivers = listenDrivers(setDrivers, (cause) => setError(cause.message));
+    const stopVehicles = listenVehicles(setVehicles, (cause) => setError(cause.message));
+    const stopSettings = listenBusinessSettings(setSettings, (cause) => setError(cause.message));
+    return () => {
+      stopCustomers();
+      stopDrivers();
+      stopVehicles();
+      stopSettings();
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !range) {
+      setTrips([]);
+      setLoadingData(false);
+      return;
+    }
+    setLoadingData(true);
+    setError('');
+    return listenTrips(range.start, range.end, (items) => {
+      setTrips(items);
+      setLoadingData(false);
+    }, (cause) => {
+      setError(cause.message);
+      setLoadingData(false);
+    });
+  }, [range, user]);
+
+  useEffect(() => {
+    if (!loading && !user) router.replace('/');
+  }, [loading, router, user]);
+
+  const filteredTrips = trips.filter((trip) => {
+    const includes = (value: string, query: string) => !query.trim() || value.toLocaleLowerCase('he-IL').includes(query.trim().toLocaleLowerCase('he-IL'));
+    const driverName = drivers.find((item) => item.id === trip.driverId)?.fullName ?? '';
+    const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
+    const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
+    const customerName = customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName;
+    const executionMatches = executionFilter === 'all' || (executionFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId);
+    return includes(customerName, customerFilter) &&
+      includes(driverName, driverFilter) &&
+      includes(vehicleName, vehicleFilter) &&
+      (statusFilter === 'all' || trip.status === statusFilter) &&
+      executionMatches;
+  });
+  const report = useMemo(() => buildReport(reportType, filteredTrips, drivers, vehicles), [drivers, filteredTrips, reportType, vehicles]);
+  const periodLabel = `${appliedRange.start} – ${appliedRange.end}`;
+
+  const applyFilters = () => {
+    const start = parseJerusalemDateTime(startDate, '00:00');
+    const end = parseJerusalemDateTime(endDate, '00:00');
+    if (!start || !end || end < start) {
+      setError('יש לבחור טווח תאריכים תקין');
+      return;
+    }
+    setError('');
+    setAppliedRange({ start: startDate, end: endDate });
+  };
+
+  const runExport = async (format: 'csv' | 'xlsx' | 'pdf') => {
+    setExporting(true);
+    setError('');
+    try {
+      const title = reportTypeLabels[reportType];
+      if (format === 'csv') await exportCsv(title, report.columns, report.rows);
+      else if (format === 'xlsx') await exportXlsx(title, settings.name, periodLabel, report.columns, report.rows);
+      else await exportPdf(title, settings.name, periodLabel, report.columns, report.rows);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'יצוא הדוח נכשל');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (!firebaseConfigured || loading || !user) {
+    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+  }
+
+  return (
+    <YStack flex={1} backgroundColor="#f5f7fa">
+      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
+        <H1>דוחות</H1>
+        <XStack gap="$2" flexWrap="wrap">
+          <Button onPress={() => router.push('/finance')}>כספים</Button>
+          <Button onPress={() => router.push('/settings')}>הגדרות</Button>
+          <Button onPress={() => router.back()}>חזרה</Button>
+        </XStack>
+      </XStack>
+      <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
+        <YStack width="100%" maxWidth={1100} gap="$4">
+          <Card elevate padding="$4" gap="$3">
+            <H2>סינון דוח</H2>
+            <XStack flexWrap="wrap" alignItems="flex-end" gap="$2">
+              <YStack flex={1} minWidth={170}><Paragraph>מתאריך</Paragraph><Input value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" /></YStack>
+              <YStack flex={1} minWidth={170}><Paragraph>עד תאריך</Paragraph><Input value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" /></YStack>
+              <Button theme="blue" onPress={applyFilters}>הצגת דוח</Button>
+            </XStack>
+            <XStack flexWrap="wrap" gap="$2">
+              <Input flex={1} minWidth={170} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
+              <Input flex={1} minWidth={170} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
+              <Input flex={1} minWidth={170} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב / מספר רישוי" />
+            </XStack>
+            <XStack flexWrap="wrap" gap="$2">
+              {(['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'] as StatusFilter[]).map((value) =>
+                <Button key={value} size="$2" theme={statusFilter === value ? 'blue' : 'alt1'} onPress={() => setStatusFilter(value)}>
+                  {value === 'all' ? 'כל הסטטוסים' : tripStatusLabels[value]}
+                </Button>,
+              )}
+            </XStack>
+            <XStack flexWrap="wrap" gap="$2">
+              {(['all', 'manual', 'recurring'] as ExecutionFilter[]).map((value) =>
+                <Button key={value} size="$2" theme={executionFilter === value ? 'blue' : 'alt1'} onPress={() => setExecutionFilter(value)}>
+                  {value === 'all' ? 'כל סוגי הביצוע' : value === 'manual' ? 'נסיעות ידניות' : 'נסיעות חוזרות'}
+                </Button>,
+              )}
+            </XStack>
+          </Card>
+
+          <Card elevate padding="$4" gap="$3">
+            <H2>סוג דוח</H2>
+            <XStack flexWrap="wrap" gap="$2">{(Object.keys(reportTypeLabels) as ReportType[]).map((value) =>
+              <Button key={value} size="$2" theme={reportType === value ? 'blue' : 'alt1'} onPress={() => setReportType(value)}>{reportTypeLabels[value]}</Button>,
+            )}</XStack>
+            <XStack flexWrap="wrap" gap="$2">
+              <Button onPress={() => runExport('pdf')} disabled={exporting || loadingData}>PDF</Button>
+              <Button onPress={() => runExport('xlsx')} disabled={exporting || loadingData}>Excel</Button>
+              <Button onPress={() => runExport('csv')} disabled={exporting || loadingData}>CSV</Button>
+            </XStack>
+            {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
+            {loadingData ? <Paragraph>טוען נתונים…</Paragraph> : null}
+            <Paragraph color="$gray10">{report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות</Paragraph>
+            {report.rows.length === 0
+              ? <Paragraph color="$gray10">אין נתונים מתאימים לתקופה ולמסננים שנבחרו</Paragraph>
+              : report.rows.map((row, index) => (
+                <YStack key={`${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`} gap="$1" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                  {report.columns.map((column) => {
+                    const value = row[column.key];
+                    return <Paragraph key={column.key}><Paragraph fontWeight="700">{column.label.replace(' (אגורות)', '')}: </Paragraph>{column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '')}</Paragraph>;
+                  })}
+                </YStack>
+              ))}
+          </Card>
+        </YStack>
+      </ScrollView>
+    </YStack>
+  );
+}

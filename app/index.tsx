@@ -1,0 +1,136 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Modal, Platform, ScrollView } from 'react-native';
+import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Link } from 'expo-router';
+import { signOut } from 'firebase/auth';
+import { auth, firebaseConfigured } from '../src/lib/firebase';
+import { useSession } from '../src/features/auth/useSession';
+import { signInWithGoogle } from '../src/features/auth/googleSignIn';
+import { createTrip, editTrip, listenTrips, NewTrip, TripConflictError, updateTripStatus } from '../src/features/calendar/repository';
+import { findTripAssignmentConflicts, TripAssignmentConflict } from '../src/features/calendar/conflicts';
+import { createCustomer, listenCustomers, Customer } from '../src/features/customers/repository';
+import { Driver, listenDrivers, listenVehicles, Vehicle } from '../src/features/fleet/repository';
+import { Trip } from '../src/features/calendar/trip';
+import { parseJerusalemDateTime } from '../src/lib/dateTime';
+import { listenBusinessSettings } from '../src/features/settings/repository';
+import type { BusinessSettings } from '../src/features/settings/repository';
+
+const weekdays = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+const months = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const tripStatusFilters: Array<{ value: Trip['status'] | 'all'; label: string }> = [
+  { value: 'all', label: 'הכל' },
+  { value: 'planned', label: 'מתוכננות' },
+  { value: 'confirmed', label: 'מאושרות' },
+  { value: 'in_progress', label: 'בביצוע' },
+  { value: 'completed', label: 'הושלמו' },
+  { value: 'cancelled', label: 'בוטלו' },
+];
+const localDate = (year: number, month: number, day: number) => new Date(year, month, day, 12);
+const dateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
+const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
+
+export default function Home() {
+  const { user, loading } = useSession();
+  const [error, setError] = useState(''); const [notice, setNotice] = useState('');
+  const [viewDate, setViewDate] = useState(() => new Date()); const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [trips, setTrips] = useState<Trip[]>([]); const [customers, setCustomers] = useState<Customer[]>([]);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]); const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month' });
+  const [statusFilter, setStatusFilter] = useState<Trip['status'] | 'all'>('all');
+  const [formOpen, setFormOpen] = useState(false); const [customerOpen, setCustomerOpen] = useState(false); const [activeTrip, setActiveTrip] = useState<Trip | null>(null); const [editingTripId, setEditingTripId] = useState<string | null>(null);
+  const [title, setTitle] = useState(''); const [customerId, setCustomerId] = useState(''); const [startTime, setStartTime] = useState('09:00'); const [endTime, setEndTime] = useState('10:00');
+  const [vehicleId, setVehicleId] = useState(''); const [driverId, setDriverId] = useState('');
+  const [assignmentConflicts, setAssignmentConflicts] = useState<TripAssignmentConflict[]>([]);
+  const [conflictConfirmationRequired, setConflictConfirmationRequired] = useState(false);
+  const [conflictNotice, setConflictNotice] = useState('');
+  const [origin, setOrigin] = useState(''); const [destination, setDestination] = useState(''); const [price, setPrice] = useState(''); const [cost, setCost] = useState(''); const [notes, setNotes] = useState('');
+  const [editingVatRateBasisPoints, setEditingVatRateBasisPoints] = useState<number | undefined>();
+  const [newCustomer, setNewCustomer] = useState(''); const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+  const monthStart = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+  const monthEnd = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1);
+  useEffect(() => { if (!user) return; return listenCustomers(setCustomers, (e) => setError(e.message)); }, [user]);
+  useEffect(() => {
+    if (!user) return;
+    const stopVehicles = listenVehicles(setVehicles, (e) => setError(e.message));
+    const stopDrivers = listenDrivers(setDrivers, (e) => setError(e.message));
+    const stopSettings = listenBusinessSettings(setBusinessSettings, (e) => setError(e.message));
+    return () => { stopVehicles(); stopDrivers(); stopSettings(); };
+  }, [user]);
+  useEffect(() => { if (!user) return; return listenTrips(monthStart, monthEnd, setTrips, (e) => setError(e.message)); }, [user, monthStart.getTime(), monthEnd.getTime()]);
+  const tripDays = useMemo(() => { const map = new Map<string, Trip[]>(); for (const trip of trips) { const key=dateKey(trip.startAt); map.set(key,[...(map.get(key) ?? []),trip]); } return map; }, [trips]);
+  const todayKey = dateKey(new Date()); const selectedKey = dateKey(selectedDate);
+  const cells = [...Array(monthStart.getDay()).fill(null), ...Array.from({length:new Date(viewDate.getFullYear(),viewDate.getMonth()+1,0).getDate()},(_,i)=>i+1)];
+  const activeCustomers = customers.filter((customer) => customer.isActive);
+  const monthTrips = tripDays.get(selectedKey) ?? [];
+  const visibleTrips = statusFilter === 'all' ? monthTrips : monthTrips.filter((trip) => trip.status === statusFilter);
+  const changeTripStatus = async (status: Trip["status"]) => { if (!activeTrip) return; setSaving(true); setError(""); try { await updateTripStatus(activeTrip.id, status, trips); setActiveTrip(null); setNotice("סטטוס הנסיעה עודכן"); } catch(e) { setError(e instanceof Error ? e.message : "עדכון הנסיעה נכשל"); } finally { setSaving(false); } };
+  const openEditTrip = () => { if (!activeTrip) return; setTitle(activeTrip.title); setCustomerId(activeTrip.customerId); setStartTime(activeTrip.startAt.toLocaleTimeString("en-GB",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit",hour12:false})); setEndTime(activeTrip.endAt.toLocaleTimeString("en-GB",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit",hour12:false})); setOrigin(activeTrip.origin??""); setDestination(activeTrip.destination??""); setPrice(String(activeTrip.customerPriceAgorot/100)); setCost(String(activeTrip.driverCostAgorot/100)); setNotes(activeTrip.notes??""); setVehicleId(activeTrip.vehicleId??""); setDriverId(activeTrip.driverId??""); setEditingVatRateBasisPoints(activeTrip.vatRateBasisPoints); setAssignmentConflicts([]); setConflictConfirmationRequired(false); setConflictNotice(''); setSelectedDate(activeTrip.startAt); setEditingTripId(activeTrip.id); setActiveTrip(null); setFormOpen(true); };
+  const resetTripForm = () => { setTitle(''); setCustomerId(''); setStartTime('09:00'); setEndTime('10:00'); setVehicleId(''); setDriverId(''); setAssignmentConflicts([]); setConflictConfirmationRequired(false); setConflictNotice(''); setOrigin(''); setDestination(''); setPrice(''); setCost(''); setNotes(''); setEditingVatRateBasisPoints(undefined); };
+  const saveTrip = async (confirmConflicts = false) => {
+    const customer = customers.find((item) => item.id === customerId);
+    if (!customer || (!customer.isActive && !editingTripId) || !title.trim()) { setError('יש לבחור לקוח פעיל ולמלא כותרת לנסיעה'); return; }
+    const startAt = parseJerusalemDateTime(selectedKey, startTime);
+    const endAt = parseJerusalemDateTime(selectedKey, endTime);
+    if (!startAt || !endAt || endAt <= startAt || Number(price)<0 || Number(cost)<0) { setError('יש לבדוק את השעות ואת הסכומים'); return; }
+    const vehicle = vehicles.find((item) => item.id === vehicleId);
+    const driver = drivers.find((item) => item.id === driverId);
+    if (vehicleId && !vehicle) { setError('הרכב שנבחר אינו זמין'); return; }
+    if (driverId && !driver) { setError('הנהג שנבחר אינו זמין'); return; }
+    if (driver && driver.status !== 'ACTIVE') { setError('לא ניתן לשבץ נהג שאינו פעיל'); return; }
+    if (vehicle && (vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')) {
+      setError('לא ניתן לשבץ רכב שאינו זמין');
+      return;
+    }
+    if (vehicle && (vehicle.status === 'IN_USE' || vehicle.currentDriverId) && vehicle.currentDriverId !== driverId) {
+      setError('הרכב מוחזק כעת בידי נהג אחר');
+      return;
+    }
+    if (driver?.currentAssignmentId && vehicleId && vehicle?.currentDriverId !== driver.id) {
+      setError('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
+      return;
+    }
+    const tripData: NewTrip = {
+      title: title.trim(), customerId, customerName: customer.name, startAt, endAt,
+      vehicleId: vehicleId || undefined, driverId: driverId || undefined,
+      origin: origin.trim() || undefined, destination: destination.trim() || undefined,
+      customerPriceAgorot: moneyToAgorot(price), driverCostAgorot: moneyToAgorot(cost),
+      ...(businessSettings.defaultVatRateBasisPoints !== undefined || editingVatRateBasisPoints !== undefined
+        ? { vatRateBasisPoints: businessSettings.defaultVatRateBasisPoints ?? editingVatRateBasisPoints }
+        : {}),
+      notes: notes.trim() || undefined,
+    };
+    const conflicts = findTripAssignmentConflicts(trips, tripData, editingTripId ?? undefined);
+    setAssignmentConflicts(conflicts);
+    if (conflicts.length > 0 && !confirmConflicts) {
+      setConflictConfirmationRequired(true);
+      setConflictNotice('');
+      setError('');
+      return;
+    }
+    setSaving(true); setError('');
+    try {
+      const options = { knownTrips: trips, allowConflicts: confirmConflicts };
+      if (editingTripId) { await editTrip(editingTripId, tripData, options); setEditingTripId(null); }
+      else await createTrip(tripData, options);
+      setFormOpen(false); resetTripForm(); setNotice('הנסיעה נשמרה ביומן');
+    } catch(e) {
+      if (e instanceof TripConflictError) {
+        setAssignmentConflicts(findTripAssignmentConflicts(trips, tripData, editingTripId ?? undefined));
+        setConflictConfirmationRequired(true);
+        setConflictNotice('נמצאה חפיפה שנשמרה במקביל. יש לבדוק ולאשר את השיבוץ.');
+      } else {
+        setError(e instanceof Error?e.message:'שמירת הנסיעה נכשלה');
+      }
+    }
+    finally {setSaving(false);}
+  };
+  const saveCustomer = async () => { if(!newCustomer.trim()) return; setSaving(true); setError(''); try {const ref=await createCustomer({name:newCustomer.trim(),phone:phone.trim()}); setCustomerId(ref.id); setNewCustomer('');setPhone('');setCustomerOpen(false);setNotice('הלקוח נוסף');}catch(e){setError(e instanceof Error?e.message:'שמירת הלקוח נכשלה');}finally{setSaving(false);} };
+  if (!firebaseConfigured) return <YStack flex={1} alignItems="center" justifyContent="center" padding="$5" backgroundColor="#f5f7fa"><Card elevate padding="$5" maxWidth={520} gap="$3"><H1>הגדרת המערכת</H1><Paragraph>יש להגדיר את פרטי Firebase בקובץ ‎.env‎.</Paragraph></Card></YStack>;
+  if (loading) return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>טוען…</Paragraph></YStack>;
+  if (!user) return <YStack flex={1} alignItems="center" justifyContent="center" padding="$4" backgroundColor="#f5f7fa"><Card elevate padding="$5" gap="$4" maxWidth={420} width="100%"><H1 textAlign="center">ניהול הסעות</H1><Paragraph textAlign="center">יומן תפעולי לניהול הנסיעות והצי</Paragraph><Button theme="blue" onPress={async()=>{try{setError('');await signInWithGoogle();}catch(e){setError(e instanceof Error?e.message:'ההתחברות נכשלה');}}}>התחברות באמצעות Google</Button>{error?<Paragraph color="$red10">{error}</Paragraph>:null}</Card></YStack>;
+  return <YStack flex={1} backgroundColor="#f5f7fa"><XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3"><H2>יומן תפעולי</H2><Link href="/customers" asChild><Button>לקוחות</Button></Link><Link href="/fleet" asChild><Button>צי ונהגים</Button></Link><XStack alignItems="center" gap="$3"><Paragraph>{user.displayName??user.email}</Paragraph><Button size="$3" onPress={()=>signOut(auth)}>יציאה</Button></XStack></XStack><ScrollView contentContainerStyle={{padding:20,alignItems:'center'}}><YStack width="100%" maxWidth={920} gap="$4"><Card elevate padding="$4" gap="$4"><XStack justifyContent="space-between" alignItems="center"><Button onPress={()=>setViewDate(new Date(viewDate.getFullYear(),viewDate.getMonth()-1,1))}>החודש הקודם</Button><YStack alignItems="center"><H2>{months[viewDate.getMonth()]} {viewDate.getFullYear()}</H2><Button size="$2" chromeless onPress={()=>{const d=new Date();setViewDate(d);setSelectedDate(d);}}>היום</Button></YStack><Button onPress={()=>setViewDate(new Date(viewDate.getFullYear(),viewDate.getMonth()+1,1))}>החודש הבא</Button></XStack><XStack flexWrap="wrap">{weekdays.map(d=><Paragraph key={d} textAlign="center" width="14.28%" padding="$2" fontWeight="700">{d}</Paragraph>)}{cells.map((n,i)=>{const date=n?localDate(viewDate.getFullYear(),viewDate.getMonth(),n):null;const key=date?dateKey(date):'';const isSelected=key===selectedKey;const isToday=key===todayKey;const count=tripDays.get(key)?.length??0;return <YStack key={i} width="14.28%" minHeight={72} padding="$1" borderWidth={0.5} borderColor="#e2e7ef" backgroundColor={isSelected?'#dceaff':isToday?'#f0f6ff':'white'} onPress={()=>date&&setSelectedDate(date)}>{n?<><Paragraph textAlign="center" fontWeight={isToday||isSelected?'700':'400'}>{n}</Paragraph>{count>0?<Paragraph textAlign="center" color="#1769aa" fontSize={11}>{count} נסיעות</Paragraph>:null}</>:null}</YStack>;})}</XStack></Card><Card elevate padding="$4" gap="$3"><XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2"><H2>{selectedDate.toLocaleDateString('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long'})}</H2><Button theme="blue" onPress={()=>{setEditingTripId(null); resetTripForm(); setError('');setFormOpen(!formOpen);}}>+ נסיעה חדשה</Button></XStack>{notice?<Paragraph color="#1769aa">{notice}</Paragraph>:null}{error?<Paragraph color="$red10">{error}</Paragraph>:null}{monthTrips.length>0?<XStack flexWrap="wrap" gap="$2">{tripStatusFilters.map((filter)=><Button key={filter.value} size="$2" chromeless={statusFilter!==filter.value} theme={statusFilter===filter.value?"blue":"alt1"} onPress={()=>setStatusFilter(filter.value)}>{filter.label}</Button>)}</XStack>:null}{monthTrips.length===0?<Paragraph color="$gray10">אין נסיעות מתוכננות ליום זה</Paragraph>:visibleTrips.length===0?<Paragraph color="$gray10">אין נסיעות בסטטוס הזה</Paragraph>:visibleTrips.map(t=><XStack key={t.id} justifyContent="space-between" alignItems="center" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0" onPress={()=>setActiveTrip(t)}><YStack><Paragraph fontWeight="700">{t.title}</Paragraph><Paragraph color="$gray10">{t.customerName} · {({planned:"מתוכננת",confirmed:"מאושרת",in_progress:"בביצוע",completed:"הושלמה",cancelled:"בוטלה"} as Record<string,string>)[t.status]??"מתוכננת"}{t.origin||t.destination?` · ${t.origin??''}${t.destination?` ← ${t.destination}`:''}`:''}</Paragraph></YStack><Paragraph>{t.startAt.toLocaleTimeString('he-IL',{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit'})}–{t.endAt.toLocaleTimeString('he-IL',{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit'})}</Paragraph></XStack>)}</Card>{formOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>setFormOpen(false)}><YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3"><ScrollView style={{width:"100%",maxWidth:600,maxHeight:"92%"}} contentContainerStyle={{flexGrow:1,justifyContent:"center"}} keyboardShouldPersistTaps="handled"><Card elevate padding="$4" gap="$3" width="100%"><XStack justifyContent="space-between" alignItems="center"><H2>נסיעה חדשה</H2><Button chromeless onPress={()=>setFormOpen(false)}>סגירה</Button></XStack><Paragraph>כותרת</Paragraph><Input value={title} onChangeText={setTitle} placeholder="למשל: הסעה לשדה התעופה"/><Paragraph>לקוח</Paragraph>{activeCustomers.length?activeCustomers.map(c=><Button key={c.id} size="$3" theme={customerId===c.id?'blue':'alt1'} onPress={()=>setCustomerId(c.id)}>{customerId===c.id?'✓ ':''}{c.name}</Button>):<Paragraph>עדיין אין לקוחות במערכת</Paragraph>}<Button chromeless onPress={()=>setCustomerOpen(!customerOpen)}>{customerOpen?'סגירה':'＋ הוספת לקוח'}</Button>{customerOpen?<YStack gap="$2"><Input value={newCustomer} onChangeText={setNewCustomer} placeholder="שם הלקוח"/><Input value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad"/><Button onPress={saveCustomer} disabled={saving}>שמירת לקוח</Button></YStack>:null}<Paragraph>רכב (לא חובה)</Paragraph><XStack flexWrap="wrap" gap="$2">{vehicles.map((vehicle)=><Button key={vehicle.id} size="$2" disabled={vehicle.status==="MAINTENANCE"||vehicle.status==="OUT_OF_SERVICE"} theme={vehicleId===vehicle.id?"blue":"alt1"} onPress={()=>setVehicleId(vehicle.id)}>{vehicle.name} · {vehicle.registrationNumber}{vehicle.status==="IN_USE"?` · אצל ${drivers.find((driver)=>driver.id===vehicle.currentDriverId)?.fullName??"נהג אחר"}`:""}</Button>)}</XStack><Button chromeless onPress={()=>setVehicleId("")}>ללא רכב</Button><Paragraph>נהג (לא חובה)</Paragraph><XStack flexWrap="wrap" gap="$2">{drivers.filter((driver)=>driver.status==="ACTIVE").map((driver)=><Button key={driver.id} size="$2" theme={driverId===driver.id?"blue":"alt1"} onPress={()=>setDriverId(driver.id)}>{driver.fullName}{driver.currentAssignmentId?" · מחזיק ברכב":""}</Button>)}</XStack><Button chromeless onPress={()=>setDriverId("")}>ללא נהג</Button><XStack gap="$2"><YStack flex={1}><Paragraph>משעה</Paragraph><Input value={startTime} onChangeText={setStartTime} placeholder="09:00"/></YStack><YStack flex={1}><Paragraph>עד שעה</Paragraph><Input value={endTime} onChangeText={setEndTime} placeholder="10:00"/></YStack></XStack><Input value={origin} onChangeText={setOrigin} placeholder="מוצא"/><Input value={destination} onChangeText={setDestination} placeholder="יעד"/><XStack gap="$2"><YStack flex={1}><Paragraph>מחיר לפני מע״מ (₪)</Paragraph><Input value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0"/></YStack><YStack flex={1}><Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph><Input value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="0"/></YStack></XStack><Input value={notes} onChangeText={setNotes} placeholder="הערות"/>{conflictConfirmationRequired?<YStack padding="$3" gap="$2" backgroundColor="#fff4d6"><Paragraph fontWeight="700">נמצאה חפיפה בשיבוץ</Paragraph>{conflictNotice?<Paragraph>{conflictNotice}</Paragraph>:null}{assignmentConflicts.map(({trip,vehicleConflict,driverConflict})=><Paragraph key={trip.id}>{trip.title}: {vehicleConflict?"הרכב משובץ":""}{vehicleConflict&&driverConflict?" וגם ":""}{driverConflict?"הנהג משובץ":""}</Paragraph>)}<XStack gap="$2"><Button onPress={()=>{setConflictConfirmationRequired(false);setConflictNotice('');setAssignmentConflicts([]);}}>חזרה לעריכה</Button><Button theme="blue" onPress={()=>saveTrip(true)} disabled={saving}>שמירה למרות האזהרה</Button></XStack></YStack>:null}<XStack gap="$2"><Button theme="blue" onPress={()=>saveTrip(false)} disabled={saving}>{saving?'שומר…':'שמירת נסיעה'}</Button><Button onPress={()=>setFormOpen(false)}>ביטול</Button></XStack></Card></ScrollView></YStack></Modal>:null}{activeTrip?<Modal visible transparent animationType="fade" onRequestClose={()=>setActiveTrip(null)}><YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3"><Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}><XStack justifyContent="space-between" alignItems="center"><H2>פרטי נסיעה</H2><Button chromeless onPress={()=>setActiveTrip(null)}>סגירה</Button></XStack><H2>{activeTrip.title}</H2><Paragraph>{activeTrip.customerName}</Paragraph>{activeTrip.vehicleId?<Paragraph>רכב: {vehicles.find((vehicle)=>vehicle.id===activeTrip.vehicleId)?.name??"לא ידוע"}</Paragraph>:null}{activeTrip.driverId?<Paragraph>נהג: {drivers.find((driver)=>driver.id===activeTrip.driverId)?.fullName??"לא ידוע"}</Paragraph>:null}<Paragraph>{activeTrip.startAt.toLocaleDateString("he-IL",{timeZone:"Asia/Jerusalem"})} · {activeTrip.startAt.toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"})}–{activeTrip.endAt.toLocaleTimeString("he-IL",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit"})}</Paragraph>{activeTrip.origin||activeTrip.destination?<Paragraph>{activeTrip.origin??"לא צוין מוצא"} ← {activeTrip.destination??"לא צוין יעד"}</Paragraph>:null}<Paragraph>מחיר: ₪{(activeTrip.customerPriceAgorot/100).toFixed(2)} · עלות: ₪{(activeTrip.driverCostAgorot/100).toFixed(2)}</Paragraph>{activeTrip.notes?<Paragraph>{activeTrip.notes}</Paragraph>:null}<Paragraph>סטטוס: {({planned:"מתוכננת",confirmed:"מאושרת",in_progress:"בביצוע",completed:"הושלמה",cancelled:"בוטלה"} as Record<string,string>)[activeTrip.status]??"מתוכננת"}</Paragraph>{activeTrip.status!=="completed"&&activeTrip.status!=="cancelled"?<Button onPress={openEditTrip}>עריכת נסיעה</Button>:null}<XStack flexWrap="wrap" gap="$2">{activeTrip.status==="planned"?<Button onPress={()=>changeTripStatus("confirmed")} disabled={saving}>אישור נסיעה</Button>:null}{activeTrip.status==="confirmed"?<Button onPress={()=>changeTripStatus("in_progress")} disabled={saving}>התחלת ביצוע</Button>:null}{activeTrip.status==="in_progress"?<Button theme="blue" onPress={()=>changeTripStatus("completed")} disabled={saving}>סיום נסיעה</Button>:null}{activeTrip.status!=="completed"&&activeTrip.status!=="cancelled"?<Button onPress={()=>changeTripStatus("cancelled")} disabled={saving}>ביטול נסיעה</Button>:null}</XStack></Card></YStack></Modal>:null}</YStack></ScrollView></YStack>;
+}
+
+
+
