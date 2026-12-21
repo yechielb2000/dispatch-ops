@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { listenTrips } from '../src/features/calendar/repository';
 import type { Trip } from '../src/features/calendar/trip';
 import { createPaymentId, createTripPayment, listenTripPayments, PaymentExceedsBalanceError, PaymentIdempotencyConflictError, PaymentReversalError, reverseTripPayment } from '../src/features/payments/repository';
 import type { Payment, PaymentDirection, PaymentMethod } from '../src/features/payments/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
 
@@ -205,14 +209,8 @@ export default function PaymentsScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>תשלומים וגבייה</H1>
-        <XStack gap="$2">
-          <Button onPress={() => router.push('/finance')}>כספים</Button>
-          <Button onPress={() => router.back()}>חזרה</Button>
-        </XStack>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="תשלומים וגבייה" description="רישום תנועות ויתרות מול לקוחות ונהגים" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={920} gap="$4">
           <Card elevate padding="$4" gap="$3">
@@ -227,7 +225,7 @@ export default function PaymentsScreen() {
               <Card padding="$3" flex={1} minWidth={180}><Paragraph color="$gray10">שולם לנהגים</Paragraph><H2>{ils(driverPaidTotal)}</H2></Card>
               <Card padding="$3" flex={1} minWidth={180}><Paragraph color="$gray10">יתרה לתשלום לנהגים</Paragraph><H2>{ils(driverOpen)}</H2></Card>
             </XStack>
-            {notice ? <Paragraph color="#1769aa">{notice}</Paragraph> : null}
+            {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error && !selectedTrip ? <Paragraph color="$red10">{error}</Paragraph> : null}
           </Card>
           <Card elevate padding="$4" gap="$3">
@@ -235,7 +233,7 @@ export default function PaymentsScreen() {
             {activeTrips.length === 0
               ? <Paragraph color="$gray10">אין נסיעות להצגה בחודש זה</Paragraph>
               : activeTrips.map((trip) => (
-                <YStack key={trip.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                <YStack key={trip.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                   <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$3">
                     <YStack flex={1} minWidth={180}>
                       <Paragraph fontWeight="700">{trip.title}</Paragraph>
@@ -277,15 +275,15 @@ export default function PaymentsScreen() {
                     : null}
                 </XStack>
                 <Paragraph>סכום (₪)</Paragraph>
-                <Input value={amount} onChangeText={(value) => { setAmount(value); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }} keyboardType="decimal-pad" placeholder="0.00" />
+                <RtlInput value={amount} onChangeText={(value) => { setAmount(value); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }} keyboardType="decimal-pad" placeholder="0.00" />
                 <Paragraph>אמצעי תשלום</Paragraph>
                 <XStack flexWrap="wrap" gap="$2">{paymentMethods.map((value) =>
                   <Button key={value} size="$2" theme={method === value ? 'blue' : 'alt1'} onPress={() => setMethod(value)}>{methodLabels[value]}</Button>,
                 )}</XStack>
                 <Paragraph>תאריך תשלום</Paragraph>
-                <Input value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" />
-                <Input value={referenceNumber} onChangeText={setReferenceNumber} placeholder="אסמכתה (לא חובה)" />
-                <Input value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
+                <RtlInput value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" />
+                <RtlInput value={referenceNumber} onChangeText={setReferenceNumber} placeholder="אסמכתה (לא חובה)" />
+                <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
                 {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
                 {overpaymentConfirmation && overpaymentRemaining !== null
                   ? <Button theme="blue" onPress={() => submitPayment(Math.max(0, Math.round(Number(amount) * 100) - overpaymentRemaining))} disabled={savingTripId === selectedTrip.id}>אישור ושמירת התשלום</Button>
@@ -294,7 +292,7 @@ export default function PaymentsScreen() {
                 {payments.length === 0
                   ? <Paragraph color="$gray10">אין תשלומים רשומים לנסיעה</Paragraph>
                   : payments.map((payment) => (
-                    <XStack key={payment.id} justifyContent="space-between" gap="$2" padding="$2" borderBottomWidth={1} borderColor="#e6eaf0">
+                    <XStack key={payment.id} justifyContent="space-between" gap="$2" padding="$2" borderBottomWidth={1} borderColor="$gray4">
                       <YStack flex={1}>
                         <Paragraph>{payment.kind === 'REVERSAL' ? 'ביטול תנועה' : payment.direction === 'RECEIVABLE' ? 'תקבול מלקוח' : 'תשלום לנהג'} · {methodLabels[payment.method]}</Paragraph>
                         <Paragraph color="$gray10">{payment.paymentDate.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })}{payment.referenceNumber ? ` · ${payment.referenceNumber}` : ''}</Paragraph>

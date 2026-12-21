@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { createTrip, getAllTrips, listenAllTrips, listenTripActivity, NewTrip, TripConflictError } from '../src/features/calendar/repository';
 import type { Trip, TripStatus } from '../src/features/calendar/trip';
@@ -13,6 +16,8 @@ import { listenDrivers, listenVehicles } from '../src/features/fleet/repository'
 import type { Driver, Vehicle } from '../src/features/fleet/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
+import { PageHeader } from '../src/ui/PageHeader';
+import { DateRangePicker } from '../src/ui/DateRangePicker';
 
 type StatusFilter = TripStatus | 'all';
 const statusLabels: Record<TripStatus, string> = {
@@ -214,31 +219,27 @@ export default function TripsScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>נסיעות</H1>
-        <XStack gap="$2" flexWrap="wrap">
-          <Button onPress={() => router.push('/calendar')}>יומן</Button>
-          <Button onPress={() => router.push('/customers')}>לקוחות</Button>
-          <Button onPress={() => router.push('/fleet')}>צי ונהגים</Button>
-          <Button onPress={() => router.push('/')}>חזרה</Button>
-        </XStack>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="נסיעות" description="חיפוש, סינון והיסטוריית נסיעות" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={1040} gap="$4">
-          {notice ? <Paragraph color="#1769aa">{notice}</Paragraph> : null}
+          {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
             <H2>חיפוש וסינון</H2>
-            <Input value={query} onChangeText={setQuery} placeholder="חיפוש נסיעה, לקוח, מוצא או יעד" />
+            <RtlInput value={query} onChangeText={setQuery} placeholder="חיפוש נסיעה, לקוח, מוצא או יעד" />
             <XStack flexWrap="wrap" gap="$2">
-              <Input flex={1} minWidth={160} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
-              <Input flex={1} minWidth={160} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
-              <Input flex={1} minWidth={160} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב" />
+              <RtlInput flex={1} minWidth={160} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
+              <RtlInput flex={1} minWidth={160} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
+              <RtlInput flex={1} minWidth={160} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב" />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              <Input flex={1} minWidth={160} value={startDateFilter} onChangeText={setStartDateFilter} placeholder="מתאריך YYYY-MM-DD" />
-              <Input flex={1} minWidth={160} value={endDateFilter} onChangeText={setEndDateFilter} placeholder="עד תאריך YYYY-MM-DD" />
+              <DateRangePicker
+                startDate={startDateFilter}
+                endDate={endDateFilter}
+                onChange={(start, end) => { setStartDateFilter(start); setEndDateFilter(end); }}
+                onClear={() => { setStartDateFilter(''); setEndDateFilter(''); }}
+              />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
               {(['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'] as StatusFilter[]).map((value) =>
@@ -263,7 +264,7 @@ export default function TripsScreen() {
             {visibleTrips.length === 0 && !loadingTrips
               ? <Paragraph color="$gray10">לא נמצאו נסיעות מתאימות</Paragraph>
               : visibleTrips.map((trip) => (
-                <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0" onPress={() => setSelectedTrip(trip)}>
+                <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4" onPress={() => setSelectedTrip(trip)}>
                   <YStack flex={1} minWidth={200}>
                     <Paragraph fontWeight="700">{trip.title}</Paragraph>
                     <Paragraph color="$gray10">{trip.customerName} · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}</Paragraph>
@@ -297,7 +298,7 @@ export default function TripsScreen() {
               {activity.length === 0
                 ? <Paragraph color="$gray10">אין היסטוריה זמינה לנסיעה</Paragraph>
                 : activity.map((item) => (
-                  <YStack key={item.id} gap="$1" padding="$2" borderBottomWidth={1} borderColor="#e6eaf0">
+                  <YStack key={item.id} gap="$1" padding="$2" borderBottomWidth={1} borderColor="$gray4">
                     <Paragraph fontWeight="700">{activityText(item)}</Paragraph>
                     <Paragraph color="$gray10">{item.occurredAt.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}</Paragraph>
                     {item.cancellationReason ? <Paragraph>סיבת ביטול: {item.cancellationReason}</Paragraph> : null}
@@ -314,7 +315,7 @@ export default function TripsScreen() {
             <H2>שכפול נסיעה</H2>
             <Paragraph>{duplicateTarget.title} · {duplicateTarget.customerName}</Paragraph>
             <Paragraph>התאריך החדש (השעות והמחירים יועתקו)</Paragraph>
-            <Input value={duplicateDate} onChangeText={(value) => { setDuplicateDate(value); setConflicts([]); setConflictNotice(''); }} placeholder="YYYY-MM-DD" />
+            <RtlInput value={duplicateDate} onChangeText={(value) => { setDuplicateDate(value); setConflicts([]); setConflictNotice(''); }} placeholder="YYYY-MM-DD" />
             {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}
             {conflicts.map((item) => <Paragraph key={`${item.trip.id}-${item.vehicleConflict}-${item.driverConflict}`}>{item.trip.title}: {item.vehicleConflict ? 'הרכב תפוס' : ''}{item.vehicleConflict && item.driverConflict ? ' · ' : ''}{item.driverConflict ? 'הנהג משובץ' : ''}</Paragraph>)}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}

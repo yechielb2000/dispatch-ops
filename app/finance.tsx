@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { getTripById, listenTrips } from '../src/features/calendar/repository';
 import type { Trip } from '../src/features/calendar/trip';
@@ -10,10 +13,12 @@ import type { Customer } from '../src/features/customers/repository';
 import { listenDrivers } from '../src/features/fleet/repository';
 import type { Driver } from '../src/features/fleet/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
 import { listenPaymentsBetween } from '../src/features/payments/repository';
 import type { Payment, PaymentMethod } from '../src/features/payments/repository';
+import { DateRangePicker } from '../src/ui/DateRangePicker';
 
 type Period = 'week' | 'month' | 'quarter' | 'year' | 'custom';
 type LedgerDirection = 'all' | 'RECEIVABLE' | 'PAYABLE';
@@ -282,15 +287,8 @@ export default function FinanceScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>כספים</H1>
-        <XStack gap="$2" flexWrap="wrap">
-          <Button onPress={() => router.push('/payments')}>תשלומים וגבייה</Button>
-          <Button onPress={() => router.push('/reports')}>דוחות</Button>
-          <Button onPress={() => router.push('/settings')}>הגדרות</Button>
-        </XStack>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="כספים" description="תמונת מצב של הכנסות, הוצאות ויתרות פתוחות" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={1040} gap="$4">
           <Card elevate padding="$4" gap="$3">
@@ -300,8 +298,7 @@ export default function FinanceScreen() {
             )}</XStack>
             {period === 'custom'
               ? <XStack gap="$2" alignItems="flex-end" flexWrap="wrap">
-                <YStack flex={1} minWidth={180}><Paragraph>מתאריך</Paragraph><Input value={customStart} onChangeText={setCustomStart} placeholder="YYYY-MM-DD" /></YStack>
-                <YStack flex={1} minWidth={180}><Paragraph>עד תאריך</Paragraph><Input value={customEnd} onChangeText={setCustomEnd} placeholder="YYYY-MM-DD" /></YStack>
+                <DateRangePicker startDate={customStart} endDate={customEnd} onChange={(start, end) => { setCustomStart(start); setCustomEnd(end); }} />
                 <Button theme="blue" onPress={applyCustomRange}>הצגת התקופה</Button>
               </XStack>
               : null}
@@ -356,7 +353,7 @@ export default function FinanceScreen() {
                   ? trip?.customerName ?? 'לקוח'
                   : trip?.driverId ? driverNames.get(trip.driverId) ?? 'נהג' : 'נהג';
                 return (
-                  <XStack key={payment.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                  <XStack key={payment.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                     <YStack flex={1} minWidth={180}>
                       <Paragraph fontWeight="700">{party} · {trip?.title ?? `נסיעה ${payment.tripId}`}</Paragraph>
                       <Paragraph color="$gray10">{payment.paymentDate.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {payment.kind === 'REVERSAL' ? 'ביטול תנועה' : payment.direction === 'RECEIVABLE' ? 'תקבול' : 'תשלום לנהג'} · {paymentMethodLabels[payment.method]}</Paragraph>
@@ -367,7 +364,7 @@ export default function FinanceScreen() {
               })}
             <H2>כרטסת לפי נסיעה</H2>
             <XStack flexWrap="wrap" gap="$2">
-              <Input flex={1} minWidth={200} value={customerFilter} onChangeText={setCustomerFilter} placeholder="חיפוש לקוח או נהג" />
+              <RtlInput flex={1} minWidth={200} value={customerFilter} onChangeText={setCustomerFilter} placeholder="חיפוש לקוח או נהג" />
               {(['all', 'RECEIVABLE', 'PAYABLE'] as LedgerDirection[]).map((value) =>
                 <Button key={value} size="$2" theme={direction === value ? 'blue' : 'alt1'} onPress={() => setDirection(value)}>
                   {value === 'all' ? 'כל התנועות' : value === 'RECEIVABLE' ? 'הכנסות' : 'הוצאות'}
@@ -386,7 +383,7 @@ export default function FinanceScreen() {
                 const customerOutstanding = openBalance(tripReceivableAgorot(trip), balancePaid(trip));
                 const driverOutstanding = trip.driverId ? openBalance(trip.driverCostAgorot, driverPaid(trip)) : 0;
                 return (
-                  <YStack key={trip.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                  <YStack key={trip.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                     <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
                       <YStack flex={1} minWidth={180}>
                         <Paragraph fontWeight="700">{trip.title}</Paragraph>
@@ -407,7 +404,7 @@ export default function FinanceScreen() {
             {receivables.length === 0
               ? <Paragraph color="$gray10">אין יתרות פתוחות ללקוחות בתקופה</Paragraph>
               : receivables.map((item) => (
-                <XStack key={item.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                <XStack key={item.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                   <YStack flex={1}>
                     <Paragraph fontWeight="700">{customerNames.get(item.id) ?? item.name}</Paragraph>
                     <Paragraph color="$gray10">{item.openTrips} נסיעות פתוחות · חיובים {ils(item.charges)} · תקבולים {ils(item.received)}</Paragraph>
@@ -422,7 +419,7 @@ export default function FinanceScreen() {
             {payables.length === 0
               ? <Paragraph color="$gray10">אין יתרות פתוחות לנהגים בתקופה</Paragraph>
               : payables.map((item) => (
-                <XStack key={item.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                <XStack key={item.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                   <YStack flex={1}>
                     <Paragraph fontWeight="700">{item.name}</Paragraph>
                     <Paragraph color="$gray10">{item.openTrips} נסיעות פתוחות · עלויות {ils(item.charges)} · תשלומים {ils(item.paid)}</Paragraph>

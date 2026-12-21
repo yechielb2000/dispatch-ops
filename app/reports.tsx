@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { listenTrips } from '../src/features/calendar/repository';
 import type { Trip, TripStatus } from '../src/features/calendar/trip';
@@ -13,9 +16,12 @@ import { listenBusinessSettings } from '../src/features/settings/repository';
 import type { BusinessSettings } from '../src/features/settings/repository';
 import { exportCsv, exportPdf, exportXlsx } from '../src/features/reports/export';
 import { buildReport, reportTypeLabels } from '../src/features/reports/reportData';
-import type { ReportType } from '../src/features/reports/reportData';
+import type { ReportColumn, ReportType } from '../src/features/reports/reportData';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
+import { DateRangePicker } from '../src/ui/DateRangePicker';
+import { DataTable } from '../src/ui/DataTable';
 
 type ExecutionFilter = 'all' | 'manual' | 'recurring';
 type StatusFilter = TripStatus | 'all';
@@ -38,6 +44,7 @@ const addDays = (date: string, days: number) => {
 };
 const defaultStart = () => `${todayIsrael().slice(0, 7)}-01`;
 const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const formatReportCell = (value: unknown, column: ReportColumn) => column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '');
 
 export default function ReportsScreen() {
   const router = useRouter();
@@ -59,6 +66,9 @@ export default function ReportsScreen() {
   const [loadingData, setLoadingData] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
+  const [sortKey, setSortKey] = useState('');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const { width } = useWindowDimensions();
 
   const range = useMemo(() => {
     const start = parseJerusalemDateTime(appliedRange.start, '00:00');
@@ -101,7 +111,7 @@ export default function ReportsScreen() {
     if (!loading && !user) router.replace('/');
   }, [loading, router, user]);
 
-  const filteredTrips = trips.filter((trip) => {
+  const filteredTrips = useMemo(() => trips.filter((trip) => {
     const includes = (value: string, query: string) => !query.trim() || value.toLocaleLowerCase('he-IL').includes(query.trim().toLocaleLowerCase('he-IL'));
     const driverName = drivers.find((item) => item.id === trip.driverId)?.fullName ?? '';
     const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
@@ -113,9 +123,33 @@ export default function ReportsScreen() {
       includes(vehicleName, vehicleFilter) &&
       (statusFilter === 'all' || trip.status === statusFilter) &&
       executionMatches;
-  });
+  }), [trips, drivers, vehicles, customers, customerFilter, driverFilter, vehicleFilter, statusFilter, executionFilter]);
   const report = useMemo(() => buildReport(reportType, filteredTrips, drivers, vehicles), [drivers, filteredTrips, reportType, vehicles]);
   const periodLabel = `${appliedRange.start} – ${appliedRange.end}`;
+  const tableColumns = useMemo(
+    () => report.columns.map((column) => ({ ...column, label: column.label.replace(' (אגורות)', '') })),
+    [report.columns],
+  );
+  const sortedRows = useMemo(() => {
+    if (!sortKey) return report.rows;
+    return [...report.rows].sort((left, right) => {
+      const a = left[sortKey];
+      const b = right[sortKey];
+      const comparison = typeof a === 'number' && typeof b === 'number'
+        ? a - b
+        : String(a ?? '').localeCompare(String(b ?? ''), 'he');
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [report.rows, sortDirection, sortKey]);
+
+  const toggleSort = (key: string) => {
+    if (sortKey === key) {
+      setSortDirection((current) => current === 'asc' ? 'desc' : 'asc');
+      return;
+    }
+    setSortKey(key);
+    setSortDirection('asc');
+  };
 
   const applyFilters = () => {
     const start = parseJerusalemDateTime(startDate, '00:00');
@@ -148,37 +182,29 @@ export default function ReportsScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>דוחות</H1>
-        <XStack gap="$2" flexWrap="wrap">
-          <Button onPress={() => router.push('/finance')}>כספים</Button>
-          <Button onPress={() => router.push('/settings')}>הגדרות</Button>
-          <Button onPress={() => router.back()}>חזרה</Button>
-        </XStack>
-      </XStack>
-      <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
-        <YStack width="100%" maxWidth={1100} gap="$4">
-          <Card elevate padding="$4" gap="$3">
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="דוחות" description="דוחות תפעוליים וכספיים לייצוא" />
+      <ScrollView contentContainerStyle={{ padding: width < 720 ? 12 : 24, alignItems: 'center' }}>
+        <YStack width="100%" maxWidth={1600} gap="$4" direction="rtl">
+          <Card elevate padding="$4" gap="$3" direction="rtl">
             <H2>סינון דוח</H2>
-            <XStack flexWrap="wrap" alignItems="flex-end" gap="$2">
-              <YStack flex={1} minWidth={170}><Paragraph>מתאריך</Paragraph><Input value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" /></YStack>
-              <YStack flex={1} minWidth={170}><Paragraph>עד תאריך</Paragraph><Input value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" /></YStack>
+            <XStack flexWrap="wrap" alignItems="flex-end" justifyContent="flex-end" gap="$2" direction="rtl">
               <Button theme="blue" onPress={applyFilters}>הצגת דוח</Button>
+              <DateRangePicker startDate={startDate} endDate={endDate} onChange={(start, end) => { setStartDate(start); setEndDate(end); }} />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              <Input flex={1} minWidth={170} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
-              <Input flex={1} minWidth={170} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
-              <Input flex={1} minWidth={170} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב / מספר רישוי" />
+              <RtlInput flex={1} minWidth={170} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
+              <RtlInput flex={1} minWidth={170} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
+              <RtlInput flex={1} minWidth={170} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב / מספר רישוי" />
             </XStack>
-            <XStack flexWrap="wrap" gap="$2">
+            <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
               {(['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'] as StatusFilter[]).map((value) =>
                 <Button key={value} size="$2" theme={statusFilter === value ? 'blue' : 'alt1'} onPress={() => setStatusFilter(value)}>
                   {value === 'all' ? 'כל הסטטוסים' : tripStatusLabels[value]}
                 </Button>,
               )}
             </XStack>
-            <XStack flexWrap="wrap" gap="$2">
+            <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
               {(['all', 'manual', 'recurring'] as ExecutionFilter[]).map((value) =>
                 <Button key={value} size="$2" theme={executionFilter === value ? 'blue' : 'alt1'} onPress={() => setExecutionFilter(value)}>
                   {value === 'all' ? 'כל סוגי הביצוע' : value === 'manual' ? 'נסיעות ידניות' : 'נסיעות חוזרות'}
@@ -187,29 +213,34 @@ export default function ReportsScreen() {
             </XStack>
           </Card>
 
-          <Card elevate padding="$4" gap="$3">
+          <Card elevate padding="$4" gap="$3" direction="rtl">
             <H2>סוג דוח</H2>
-            <XStack flexWrap="wrap" gap="$2">{(Object.keys(reportTypeLabels) as ReportType[]).map((value) =>
-              <Button key={value} size="$2" theme={reportType === value ? 'blue' : 'alt1'} onPress={() => setReportType(value)}>{reportTypeLabels[value]}</Button>,
-            )}</XStack>
-            <XStack flexWrap="wrap" gap="$2">
-              <Button onPress={() => runExport('pdf')} disabled={exporting || loadingData}>PDF</Button>
-              <Button onPress={() => runExport('xlsx')} disabled={exporting || loadingData}>Excel</Button>
-              <Button onPress={() => runExport('csv')} disabled={exporting || loadingData}>CSV</Button>
+            <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
+              {(Object.keys(reportTypeLabels) as ReportType[]).map((value) =>
+                <Button key={value} size="$2" theme={reportType === value ? 'blue' : 'alt1'} onPress={() => setReportType(value)}>{reportTypeLabels[value]}</Button>,
+              )}
             </XStack>
-            {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-            {loadingData ? <Paragraph>טוען נתונים…</Paragraph> : null}
-            <Paragraph color="$gray10">{report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות</Paragraph>
-            {report.rows.length === 0
-              ? <Paragraph color="$gray10">אין נתונים מתאימים לתקופה ולמסננים שנבחרו</Paragraph>
-              : report.rows.map((row, index) => (
-                <YStack key={`${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`} gap="$1" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
-                  {report.columns.map((column) => {
-                    const value = row[column.key];
-                    return <Paragraph key={column.key}><Paragraph fontWeight="700">{column.label.replace(' (אגורות)', '')}: </Paragraph>{column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '')}</Paragraph>;
-                  })}
-                </YStack>
-              ))}
+            <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
+              <Button size="$2" onPress={() => runExport('csv')} disabled={exporting || loadingData}>CSV</Button>
+              <Button size="$2" onPress={() => runExport('xlsx')} disabled={exporting || loadingData}>Excel</Button>
+              <Button size="$2" onPress={() => runExport('pdf')} disabled={exporting || loadingData}>PDF</Button>
+            </XStack>
+            {error ? <Paragraph color="$red10" textAlign="right">{error}</Paragraph> : null}
+            {loadingData ? <Paragraph textAlign="right">טוען נתונים…</Paragraph> : null}
+            <Paragraph color="$gray10" textAlign="right">{report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות</Paragraph>
+            {sortedRows.length === 0
+              ? <Paragraph color="$gray10" textAlign="right">אין נתונים מתאימים לתקופה ולמסננים שנבחרו</Paragraph>
+              : (
+                <DataTable
+                  columns={tableColumns}
+                  rows={sortedRows}
+                  formatCell={formatReportCell}
+                  getRowKey={(row, index) => `${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`}
+                  sortKey={sortKey}
+                  sortDirection={sortDirection}
+                  onSort={toggleSort}
+                />
+              )}
           </Card>
         </YStack>
       </ScrollView>

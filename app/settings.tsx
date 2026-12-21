@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 import { listenBusinessSettings, saveBusinessSettings } from '../src/features/settings/repository';
 
 export default function SettingsScreen() {
@@ -75,33 +79,30 @@ export default function SettingsScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>הגדרות</H1>
-        <Button onPress={() => router.back()}>חזרה</Button>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="הגדרות" description="פרטי העסק והעדפות המערכת" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={800} gap="$4">
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-          {notice ? <Paragraph color="#1769aa">{notice}</Paragraph> : null}
+          {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
             <H2>פרטי העסק</H2>
-            <Input value={businessName} onChangeText={setBusinessName} placeholder="שם העסק" />
-            <Input value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad" />
-            <Input value={email} onChangeText={setEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
-            <Input value={address} onChangeText={setAddress} placeholder="כתובת" />
+            <RtlInput value={businessName} onChangeText={setBusinessName} placeholder="שם העסק" />
+            <RtlInput value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad" />
+            <RtlInput value={email} onChangeText={setEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
+            <RtlInput value={address} onChangeText={setAddress} placeholder="כתובת" />
           </Card>
           <Card elevate padding="$4" gap="$3">
             <H2>הגדרות כספיות</H2>
             <Paragraph>שיעור מע״מ ברירת מחדל (%)</Paragraph>
-            <Input value={vatPercent} onChangeText={setVatPercent} placeholder="לא מוגדר" keyboardType="decimal-pad" />
+            <RtlInput value={vatPercent} onChangeText={setVatPercent} placeholder="לא מוגדר" keyboardType="decimal-pad" />
             <Paragraph color="$gray10">יש להגדיר את שיעור המע״מ ואת תחולתו מול רואה החשבון. שיעור ריק משבית חישוב מע״מ; שינוי יחול רק על נסיעות חדשות או מחיר שאושר מחדש.</Paragraph>
             <Paragraph>מטבע: שקל חדש (₪) · עיגול: לאגורה הקרובה</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
             <H2>לוח שנה</H2>
             <Paragraph>תצוגת ברירת מחדל: חודש</Paragraph>
-            <Paragraph color="$gray10">תצוגות יום ושבוע עדיין אינן זמינות.</Paragraph>
+            <Paragraph color="$gray10">תצוגות יום, שבוע וחודש זמינות בלוח השנה.</Paragraph>
             <Paragraph color="$gray10">אזור זמן: Asia/Jerusalem · שבוע מתחיל ביום ראשון</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">

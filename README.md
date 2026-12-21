@@ -1,5 +1,9 @@
 # dispatch-ops
 
+## Interface and theme
+
+The authenticated web app uses a right-side RTL navigation rail, with primary operations, secondary tools, and settings grouped separately. The rail collapses to an icon strip on narrow web viewports; Android uses a compact horizontal navigation bar. Shared page headers and the design tokens in `src/ui/theme.ts` define the requested neutral palette for page surfaces, cards, separators, text, disabled elements, and primary actions. Hebrew text uses the bundled Heebo font across web and Android; Tamagui's shared light theme and font families are configured in `tamagui.config.ts`.
+
 ## Operations
 
 The calendar supports day, week, and month views with Israeli holiday and Shabbat markers. The trip list supports text, customer, driver, vehicle, date, status, and recurrence filters; selecting a trip shows its lifecycle history. Duplicating a trip copies its operational and financial details to a new date and checks resource conflicts before saving. Payment reversals are recorded as separate, idempotent ledger entries; original payment records remain unchanged.

@@ -89,10 +89,10 @@ export const exportPdf = async (
     return `<td>${escapeHtml(displayValue)}</td>`;
   }).join('')}</tr>`).join('');
   const html = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>
-    body{font-family:Arial,sans-serif;color:#142033;padding:24px}h1{font-size:22px;margin-bottom:4px}
-    p{color:#596579;margin:4px 0 18px}table{width:100%;border-collapse:collapse;font-size:11px}
-    th,td{border:1px solid #d6dce5;padding:7px;text-align:right}th{background:#edf2f8}
-    tr:nth-child(even){background:#f8fafc}
+    body{font-family:Heebo,sans-serif;color:#495057;background:#F8F9FA;padding:24px}h1{font-size:22px;color:#343A40;margin-bottom:4px}
+    p{color:#6C757D;margin:4px 0 18px}table{width:100%;border-collapse:collapse;font-size:11px}
+    table{background:#DEE2E6}th,td{border:1px solid #CED4DA;padding:7px;text-align:right}th{background:#E9ECEF}
+    tr:nth-child(even){background:#F8F9FA}
   </style><body><h1>${escapeHtml(businessName || title)}</h1><p>${escapeHtml(title)} · ${escapeHtml(periodLabel)}</p>
     <table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   if (Platform.OS === 'web') {

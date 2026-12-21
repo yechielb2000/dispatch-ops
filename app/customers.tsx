@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { Customer, CustomerInput, CustomerTrip, createCustomer, listenCustomers, listenCustomerTrips, setCustomerActive, updateCustomer } from '../src/features/customers/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 
 type CustomerFilter = 'active' | 'inactive';
 
@@ -125,20 +129,8 @@ export default function CustomersScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>לקוחות</H1>
-        <XStack gap="$2">
-          <Button onPress={() => router.push('/trips')}>נסיעות</Button>
-          <Button onPress={() => router.push('/calendar')}>יומן</Button>
-          <Button onPress={() => router.push('/recurrences')}>נסיעות חוזרות</Button>
-          <Button onPress={() => router.push('/payments')}>תשלומים וגבייה</Button>
-          <Button onPress={() => router.push('/finance')}>כספים</Button>
-          <Button onPress={() => router.push('/reports')}>דוחות</Button>
-          <Button onPress={() => router.push('/settings')}>הגדרות</Button>
-          <Button onPress={() => router.back()}>חזרה ליומן</Button>
-        </XStack>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="לקוחות" description="ניהול פרטי לקוחות והיסטוריית הנסיעות שלהם" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={920} gap="$4">
           <Card elevate padding="$4" gap="$3">
@@ -146,17 +138,17 @@ export default function CustomersScreen() {
               <H2>{filter === 'active' ? 'לקוחות פעילים' : 'לקוחות בארכיון'}</H2>
               <Button theme="blue" onPress={openNewCustomer}>＋ לקוח חדש</Button>
             </XStack>
-            <Input value={search} onChangeText={setSearch} placeholder="חיפוש לפי שם" />
+            <RtlInput value={search} onChangeText={setSearch} placeholder="חיפוש לפי שם" />
             <XStack gap="$2">
               <Button theme={filter === 'active' ? 'blue' : 'alt1'} onPress={() => setFilter('active')}>פעילים</Button>
               <Button theme={filter === 'inactive' ? 'blue' : 'alt1'} onPress={() => setFilter('inactive')}>ארכיון</Button>
             </XStack>
-            {notice ? <Paragraph color="#1769aa">{notice}</Paragraph> : null}
+            {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {visibleCustomers.length === 0
               ? <Paragraph color="$gray10">{search ? 'לא נמצאו לקוחות מתאימים' : 'אין לקוחות להצגה'}</Paragraph>
               : visibleCustomers.map((customer) => (
-                <XStack key={customer.id} justifyContent="space-between" alignItems="center" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0" onPress={() => setSelectedCustomerId(customer.id)}>
+                <XStack key={customer.id} justifyContent="space-between" alignItems="center" padding="$3" borderBottomWidth={1} borderColor="$gray4" onPress={() => setSelectedCustomerId(customer.id)}>
                   <YStack flex={1}>
                     <Paragraph fontWeight="700">{customer.name}</Paragraph>
                     <Paragraph color="$gray10">{[customer.phone, customer.email].filter(Boolean).join(' · ') || 'אין פרטי קשר'}</Paragraph>
@@ -176,11 +168,11 @@ export default function CustomersScreen() {
                 <H2>{editingCustomerId ? 'עריכת לקוח' : 'לקוח חדש'}</H2>
                 <Button chromeless onPress={() => setFormOpen(false)}>סגירה</Button>
               </XStack>
-              <Input value={name} onChangeText={setName} placeholder="שם הלקוח" />
-              <Input value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad" />
-              <Input value={email} onChangeText={setEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
-              <Input value={address} onChangeText={setAddress} placeholder="כתובת" />
-              <Input value={notes} onChangeText={setNotes} placeholder="הערות" />
+              <RtlInput value={name} onChangeText={setName} placeholder="שם הלקוח" />
+              <RtlInput value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad" />
+              <RtlInput value={email} onChangeText={setEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
+              <RtlInput value={address} onChangeText={setAddress} placeholder="כתובת" />
+              <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
                 <Button theme="blue" onPress={saveCustomer} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button>
@@ -215,7 +207,7 @@ export default function CustomersScreen() {
                 {customerTrips.length === 0
                   ? <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>
                   : customerTrips.map((trip) => (
-                    <YStack key={trip.id} padding="$2" borderBottomWidth={1} borderColor="#e6eaf0">
+                    <YStack key={trip.id} padding="$2" borderBottomWidth={1} borderColor="$gray4">
                       <Paragraph fontWeight="700">{trip.title}</Paragraph>
                       <Paragraph color="$gray10">
                         {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {customerStatusLabel(trip.status)}

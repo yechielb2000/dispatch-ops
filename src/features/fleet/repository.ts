@@ -11,6 +11,7 @@ export interface Vehicle {
   manufacturer?: string;
   model?: string;
   year?: number;
+  seatCount?: number;
   status: VehicleStatus;
   currentDriverId?: string;
   testExpiryDate?: string;
@@ -78,6 +79,7 @@ const vehicleFields = (input: VehicleInput) => ({
   manufacturer: optionalText(input.manufacturer),
   model: optionalText(input.model),
   ...(input.year ? { year: input.year } : {}),
+  seatCount: input.seatCount ?? null,
   status: input.status,
   testExpiryDate: optionalText(input.testExpiryDate),
   insuranceExpiryDate: optionalText(input.insuranceExpiryDate),
@@ -108,6 +110,7 @@ export const listenVehicles = (next: (items: Vehicle[]) => void, fail: (error: E
         manufacturer: typeof data.manufacturer === 'string' ? data.manufacturer : undefined,
         model: typeof data.model === 'string' ? data.model : undefined,
         year: typeof data.year === 'number' ? data.year : undefined,
+        seatCount: typeof data.seatCount === 'number' ? data.seatCount : undefined,
         status,
         currentDriverId: typeof data.currentDriverId === 'string' ? data.currentDriverId : undefined,
         testExpiryDate: typeof data.testExpiryDate === 'string' ? data.testExpiryDate : undefined,

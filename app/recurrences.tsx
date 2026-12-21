@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, H1, H2, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { RtlInput } from '../src/ui/RtlInput';
+import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Button } from '../src/ui/Button';
+import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { editTrip, getTripsBetween, getTripsForSeries, updateTripStatus } from '../src/features/calendar/repository';
 import { generateOccurrenceDates, RecurrenceFrequency, SeriesEditScope, TripSeries } from '../src/features/calendar/recurrence';
@@ -24,9 +27,12 @@ import { Customer, listenCustomers } from '../src/features/customers/repository'
 import { Driver, listenDrivers, listenVehicles, Vehicle } from '../src/features/fleet/repository';
 import { Trip } from '../src/features/calendar/trip';
 import { firebaseConfigured } from '../src/lib/firebase';
+import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { listenBusinessSettings } from '../src/features/settings/repository';
 import type { BusinessSettings } from '../src/features/settings/repository';
+import { DateRangePicker } from '../src/ui/DateRangePicker';
+import { durationBetweenTimes } from '../src/features/calendar/timeRange';
 
 const weekdays = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const frequencies: RecurrenceFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'];
@@ -83,7 +89,7 @@ export default function RecurrencesScreen() {
   const [startDate, setStartDate] = useState(todayInIsrael);
   const [endDate, setEndDate] = useState(() => addCalendarDays(todayInIsrael(), 30));
   const [startTime, setStartTime] = useState('09:00');
-  const [durationMinutes, setDurationMinutes] = useState('60');
+  const [endTime, setEndTime] = useState('10:00');
   const [customerId, setCustomerId] = useState('');
   const [title, setTitle] = useState('');
   const [origin, setOrigin] = useState('');
@@ -154,7 +160,7 @@ export default function RecurrencesScreen() {
     setStartDate(todayInIsrael());
     setEndDate(addCalendarDays(todayInIsrael(), 30));
     setStartTime('09:00');
-    setDurationMinutes('60');
+    setEndTime('10:00');
     setCustomerId('');
     setTitle('');
     setOrigin('');
@@ -226,7 +232,7 @@ export default function RecurrencesScreen() {
       ...recurrenceRule,
       weekdays: frequency === 'WEEKLY' || frequency === 'CUSTOM' ? selectedWeekdays : [],
       localStartTime: startTime,
-      durationMinutes: Number(durationMinutes),
+      durationMinutes: durationBetweenTimes(startTime, endTime),
       template,
     };
   };
@@ -247,7 +253,7 @@ export default function RecurrencesScreen() {
     setCost(String(trip.driverCostAgorot / 100));
     setNotes(trip.notes ?? '');
     setStartTime(israelTime(trip.startAt));
-    setDurationMinutes(String(Math.max(1, Math.round((trip.endAt.getTime() - trip.startAt.getTime()) / 60_000))));
+    setEndTime(israelTime(trip.endAt));
     setConflicts([]);
     setConflictConfirmationRequired(false);
     setError('');
@@ -400,7 +406,7 @@ export default function RecurrencesScreen() {
         editScope,
         editingOccurrence.id,
         scopeDate,
-        { template: makeTemplate(), localStartTime: startTime, durationMinutes: Number(durationMinutes) },
+        { template: makeTemplate(), localStartTime: startTime, durationMinutes: durationBetweenTimes(startTime, endTime) },
         allowConflicts,
       );
       setSeriesOccurrences(await getTripsForSeries(editingSeries.id));
@@ -467,11 +473,8 @@ export default function RecurrencesScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="#f5f7fa">
-      <XStack alignItems="center" justifyContent="space-between" padding="$4" backgroundColor="white" flexWrap="wrap" gap="$3">
-        <H1>נסיעות חוזרות</H1>
-        <Button onPress={() => router.back()}>חזרה</Button>
-      </XStack>
+    <YStack flex={1} backgroundColor="$gray1">
+      <PageHeader title="נסיעות חוזרות" description="ניהול סדרות נסיעה ותזמון מופעים" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={920} gap="$4">
           <Card elevate padding="$4" gap="$3">
@@ -479,12 +482,12 @@ export default function RecurrencesScreen() {
               <H2>סדרות נסיעה</H2>
               <Button theme="blue" disabled={saving} onPress={openNewSeries}>＋ סדרה חדשה</Button>
             </XStack>
-            {notice ? <Paragraph color="#1769aa">{notice}</Paragraph> : null}
+            {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {seriesList.length === 0
               ? <Paragraph color="$gray10">אין סדרות נסיעה</Paragraph>
               : seriesList.map((series) => (
-                <YStack key={series.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="#e6eaf0">
+                <YStack key={series.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                   <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
                     <YStack flex={1}>
                       <Paragraph fontWeight="700">{series.template.title} · {series.template.customerName}</Paragraph>
@@ -512,7 +515,7 @@ export default function RecurrencesScreen() {
                       : seriesOccurrences.length === 0
                         ? <Paragraph color="$gray10">עדיין לא נוצרו מופעים</Paragraph>
                         : seriesOccurrences.map((trip) => (
-                          <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$2" backgroundColor="#f8fafc">
+                          <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$2" backgroundColor="$gray1">
                             <YStack flex={1} minWidth={180}>
                               <Paragraph fontWeight="700">{israelDateKey(trip.startAt)} · {israelTime(trip.startAt)} · {tripStatusLabels[trip.status]}</Paragraph>
                               {trip.cancellationReason ? <Paragraph color="$gray10">סיבת ביטול: {trip.cancellationReason}</Paragraph> : null}
@@ -537,15 +540,15 @@ export default function RecurrencesScreen() {
             <XStack flexWrap="wrap" gap="$2">{selectableCustomers.map((customer) =>
               <Button key={customer.id} size="$2" theme={customerId === customer.id ? 'blue' : 'alt1'} onPress={() => setCustomerId(customer.id)}>{customer.name}</Button>,
             )}</XStack>
-            <Input value={title} onChangeText={setTitle} placeholder="כותרת הנסיעה" />
+            <RtlInput value={title} onChangeText={setTitle} placeholder="כותרת הנסיעה" />
             {editingOccurrence
-              ? <YStack gap="$2" padding="$3" backgroundColor="#eef5ff">
+              ? <YStack gap="$2" padding="$3" backgroundColor="$gray2">
                 <Paragraph fontWeight="700">היקף העדכון</Paragraph>
                 <XStack flexWrap="wrap" gap="$2">{editScopeOptions.map((option) =>
                   <Button key={option.value} size="$2" theme={editScope === option.value ? 'blue' : 'alt1'} onPress={() => { setEditScope(option.value); setConflicts([]); setConflictConfirmationRequired(false); }}>{option.label}</Button>,
                 )}</XStack>
                 {editScope !== 'ENTIRE_SERIES'
-                  ? <YStack><Paragraph>תחילת ההחלה</Paragraph><Input value={scopeDate} disabled placeholder="YYYY-MM-DD" /></YStack>
+                  ? <YStack><Paragraph>תחילת ההחלה</Paragraph><RtlInput value={scopeDate} disabled placeholder="YYYY-MM-DD" /></YStack>
                   : null}
                 <Paragraph>מופעים שהושלמו או בוטלו לא ישתנו.</Paragraph>
               </YStack>
@@ -554,20 +557,17 @@ export default function RecurrencesScreen() {
                 <XStack flexWrap="wrap" gap="$2">{frequencies.map((value) =>
                   <Button key={value} size="$2" theme={frequency === value ? 'blue' : 'alt1'} onPress={() => setFrequency(value)}>{frequencyLabels[value]}</Button>,
                 )}</XStack>
-                <Input value={interval} onChangeText={setInterval} placeholder="כל כמה ימים או שבועות" keyboardType="number-pad" />
+                <RtlInput value={interval} onChangeText={setInterval} placeholder="כל כמה ימים או שבועות" keyboardType="number-pad" />
                 {frequency === 'WEEKLY' || frequency === 'CUSTOM'
                   ? <YStack gap="$2"><Paragraph>ימי פעילות (ראשון עד שבת)</Paragraph><XStack flexWrap="wrap" gap="$2">{weekdays.map((label, index) =>
                     <Button key={label} size="$2" theme={selectedWeekdays.includes(index) ? 'blue' : 'alt1'} onPress={() => setSelectedWeekdays((current) => current.includes(index) ? current.filter((day) => day !== index) : [...current, index].sort())}>{label}</Button>,
                   )}</XStack></YStack>
                   : null}
-                <XStack gap="$2">
-                  <YStack flex={1}><Paragraph>מתאריך</Paragraph><Input value={startDate} onChangeText={setStartDate} placeholder="YYYY-MM-DD" /></YStack>
-                  <YStack flex={1}><Paragraph>עד תאריך</Paragraph><Input value={endDate} onChangeText={setEndDate} placeholder="YYYY-MM-DD" /></YStack>
-                </XStack>
+                <DateRangePicker startDate={startDate} endDate={endDate} onChange={(start, end) => { setStartDate(start); setEndDate(end); }} />
               </>}
             <XStack gap="$2">
-              <YStack flex={1}><Paragraph>שעת התחלה</Paragraph><Input value={startTime} onChangeText={setStartTime} placeholder="09:00" /></YStack>
-              <YStack flex={1}><Paragraph>משך בדקות</Paragraph><Input value={durationMinutes} onChangeText={setDurationMinutes} keyboardType="number-pad" placeholder="60" /></YStack>
+              <YStack flex={1}><Paragraph>משעה</Paragraph><RtlInput value={startTime} onChangeText={setStartTime} placeholder="09:00" keyboardType="numbers-and-punctuation" /></YStack>
+              <YStack flex={1}><Paragraph>עד שעה</Paragraph><RtlInput value={endTime} onChangeText={setEndTime} placeholder="10:00" keyboardType="numbers-and-punctuation" /></YStack>
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
               <YStack flex={1} minWidth={220}>
@@ -586,16 +586,16 @@ export default function RecurrencesScreen() {
               </YStack>
             </XStack>
             <XStack gap="$2">
-              <YStack flex={1}><Paragraph>מחיר לפני מע״מ (₪)</Paragraph><Input value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
-              <YStack flex={1}><Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph><Input value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
+              <YStack flex={1}><Paragraph>מחיר לפני מע״מ (₪)</Paragraph><RtlInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
+              <YStack flex={1}><Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph><RtlInput value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
             </XStack>
-            <Input value={origin} onChangeText={setOrigin} placeholder="מוצא (לא חובה)" />
-            <Input value={destination} onChangeText={setDestination} placeholder="יעד (לא חובה)" />
-            <Input value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
-            {!editingOccurrence ? <YStack padding="$3" gap="$2" backgroundColor="#eef5ff">
+            <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא (לא חובה)" />
+            <RtlInput value={destination} onChangeText={setDestination} placeholder="יעד (לא חובה)" />
+            <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
+            {!editingOccurrence ? <YStack padding="$3" gap="$2" backgroundColor="$gray2">
               <Paragraph fontWeight="700">תצוגה מקדימה · {previewResult.dates.length} נסיעות</Paragraph>
               {previewResult.error ? <Paragraph color="$red10">{previewResult.error}</Paragraph> : null}
-              {previewResult.dates.slice(0, 8).map((date) => <Paragraph key={date}>{date} · {startTime}</Paragraph>)}
+              {previewResult.dates.slice(0, 8).map((date) => <Paragraph key={date}>{date} · {startTime}–{endTime}</Paragraph>)}
               {previewResult.dates.length > 8 ? <Paragraph color="$gray10">ועוד {previewResult.dates.length - 8} תאריכים</Paragraph> : null}
             </YStack> : null}
             {conflictConfirmationRequired ? <YStack padding="$3" gap="$2" backgroundColor="#fff4d6">
@@ -622,7 +622,7 @@ export default function RecurrencesScreen() {
             <H2>{cancelTarget?.trip ? 'ביטול מופע' : 'ביטול סדרה ונסיעות עתידיות'}</H2>
             <Paragraph>{cancelTarget?.trip?.title ?? cancelTarget?.series.template.title}</Paragraph>
             <Paragraph>הנסיעות שכבר בוטלו או הושלמו יישארו בהיסטוריה. תשלומים קיימים לא יימחקו.</Paragraph>
-            <Input value={cancelReason} onChangeText={setCancelReason} placeholder="סיבת הביטול (חובה)" />
+            <RtlInput value={cancelReason} onChangeText={setCancelReason} placeholder="סיבת הביטול (חובה)" />
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             <XStack gap="$2">
               <Button theme="red" disabled={cancelling} onPress={confirmCancellation}>{cancelling ? 'מבטל…' : 'אישור ביטול'}</Button>
