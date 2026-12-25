@@ -4,6 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
 import type { ReportColumn, ReportRow } from './reportData';
+import { formatIlsAgorot } from '../finance/money';
 
 const escapeCsv = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
 const escapeHtml = (value: string | number) => String(value)
@@ -13,7 +14,6 @@ const escapeHtml = (value: string | number) => String(value)
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 const safeName = (value: string) => value.replace(/[^\w\u0590-\u05FF-]+/g, '-').replace(/^-|-$/g, '') || 'report';
-const formatAgorot = (amount: number) => `₪${(amount / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const downloadWeb = (content: BlobPart, mimeType: string, fileName: string) => {
   const blob = new Blob([content], { type: mimeType });
@@ -81,19 +81,21 @@ export const exportPdf = async (
   periodLabel: string,
   columns: ReportColumn[],
   rows: ReportRow[],
+  logoDataUrl?: string,
 ) => {
   const header = columns.map((column) => `<th>${escapeHtml(column.label.replace(' (אגורות)', ''))}</th>`).join('');
   const body = rows.map((row) => `<tr>${columns.map((column) => {
     const value = row[column.key] ?? '';
-    const displayValue = column.moneyAgorot && typeof value === 'number' ? formatAgorot(value) : value;
+    const displayValue = column.moneyAgorot && typeof value === 'number' ? formatIlsAgorot(value) : value;
     return `<td>${escapeHtml(displayValue)}</td>`;
   }).join('')}</tr>`).join('');
+  const logo = logoDataUrl ? `<img class="logo" src="${escapeHtml(logoDataUrl)}" alt="business logo">` : '';
   const html = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>
-    body{font-family:Heebo,sans-serif;color:#495057;background:#F8F9FA;padding:24px}h1{font-size:22px;color:#343A40;margin-bottom:4px}
+    body{font-family:Heebo,sans-serif;color:#495057;background:#F8F9FA;padding:24px}h1{font-size:22px;color:#343A40;margin:0 110px 4px 0}.logo{position:absolute;top:24px;right:24px;width:96px;height:72px;object-fit:contain;object-position:right center}
     p{color:#6C757D;margin:4px 0 18px}table{width:100%;border-collapse:collapse;font-size:11px}
     table{background:#DEE2E6}th,td{border:1px solid #CED4DA;padding:7px;text-align:right}th{background:#E9ECEF}
     tr:nth-child(even){background:#F8F9FA}
-  </style><body><h1>${escapeHtml(businessName || title)}</h1><p>${escapeHtml(title)} · ${escapeHtml(periodLabel)}</p>
+  </style><body>${logo}<h1>${escapeHtml(businessName || title)}</h1><p>${escapeHtml(title)} · ${escapeHtml(periodLabel)}</p>
     <table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   if (Platform.OS === 'web') {
     await Print.printAsync({ html });

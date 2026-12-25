@@ -21,6 +21,10 @@ import { OperationsCalendar } from '../src/features/calendar/OperationsCalendar'
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { listenBusinessSettings } from '../src/features/settings/repository';
 import type { BusinessSettings } from '../src/features/settings/repository';
+import { FormInput } from '../src/ui/FormInput';
+import { useForm, useController } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 const localDate = (year: number, month: number, day: number) => new Date(year, month, day, 12);
 const dateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
@@ -29,6 +33,44 @@ const dateFromKey = (key: string) => {
   return localDate(year, month - 1, day);
 };
 const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
+const tripFormSchema = z.object({
+  title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
+  customerId: z.string().min(1, 'יש לבחור לקוח פעיל'),
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
+  endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
+  vehicleId: z.string(),
+  driverId: z.string(),
+  origin: z.string(),
+  destination: z.string(),
+  price: z.string().refine((value) => value === '' || /^(?:\d+)(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
+  cost: z.string().refine((value) => value === '' || /^(?:\d+)(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
+  notes: z.string(),
+}).superRefine((values, context) => {
+  const [startHour, startMinute] = values.startTime.split(':').map(Number);
+  const [endHour, endMinute] = values.endTime.split(':').map(Number);
+  if ((endHour * 60 + endMinute) <= (startHour * 60 + startMinute)) {
+    context.addIssue({ code: 'custom', path: ['endTime'], message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה' });
+  }
+});
+type TripFormValues = z.infer<typeof tripFormSchema>;
+const emptyTripForm: TripFormValues = {
+  title: '',
+  customerId: '',
+  startTime: '09:00',
+  endTime: '10:00',
+  vehicleId: '',
+  driverId: '',
+  origin: '',
+  destination: '',
+  price: '',
+  cost: '',
+  notes: '',
+};
+const inlineCustomerSchema = z.object({
+  name: z.string().trim().min(1, 'יש להזין שם לקוח'),
+  phone: z.string(),
+});
+type InlineCustomerValues = z.infer<typeof inlineCustomerSchema>;
 
 export default function Home() {
   const { user, loading } = useSession();
@@ -40,17 +82,42 @@ export default function Home() {
   const [vehicleFilter, setVehicleFilter] = useState('');
   const [trips, setTrips] = useState<Trip[]>([]); const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]); const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month' });
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
   const [statusFilter, setStatusFilter] = useState<Trip['status'] | 'all'>('all');
   const [formOpen, setFormOpen] = useState(false); const [customerOpen, setCustomerOpen] = useState(false); const [activeTrip, setActiveTrip] = useState<Trip | null>(null); const [editingTripId, setEditingTripId] = useState<string | null>(null);
-  const [title, setTitle] = useState(''); const [customerId, setCustomerId] = useState(''); const [startTime, setStartTime] = useState('09:00'); const [endTime, setEndTime] = useState('10:00');
-  const [vehicleId, setVehicleId] = useState(''); const [driverId, setDriverId] = useState('');
+  const tripForm = useForm<TripFormValues>({ resolver: zodResolver(tripFormSchema), defaultValues: emptyTripForm });
+  const { control, handleSubmit, reset, setValue, watch } = tripForm;
+  const tripValues = watch();
+  const { title, customerId, startTime, endTime, vehicleId, driverId, origin, destination, price, cost, notes } = tripValues;
+  const setTitle = (value: string) => setValue('title', value, { shouldDirty: true });
+  const setCustomerId = (value: string) => setValue('customerId', value, { shouldDirty: true });
+  const setStartTime = (value: string) => setValue('startTime', value, { shouldDirty: true });
+  const setEndTime = (value: string) => setValue('endTime', value, { shouldDirty: true });
+  const setVehicleId = (value: string) => setValue('vehicleId', value, { shouldDirty: true });
+  const setDriverId = (value: string) => setValue('driverId', value, { shouldDirty: true });
+  const setOrigin = (value: string) => setValue('origin', value, { shouldDirty: true });
+  const setDestination = (value: string) => setValue('destination', value, { shouldDirty: true });
+  const setPrice = (value: string) => setValue('price', value, { shouldDirty: true });
+  const setCost = (value: string) => setValue('cost', value, { shouldDirty: true });
+  const setNotes = (value: string) => setValue('notes', value, { shouldDirty: true });
+  const customerField = useController({ control, name: 'customerId' }).field;
+  const vehicleField = useController({ control, name: 'vehicleId' }).field;
+  const driverField = useController({ control, name: 'driverId' }).field;
+  const inlineCustomerForm = useForm<InlineCustomerValues>({
+    resolver: zodResolver(inlineCustomerSchema),
+    defaultValues: { name: '', phone: '' },
+  });
+  const { control: inlineCustomerControl, handleSubmit: handleInlineCustomerSubmit, reset: resetInlineCustomer } = inlineCustomerForm;
+  const inlineCustomerName = useController({ control: inlineCustomerControl, name: 'name' }).field;
+  const inlineCustomerPhone = useController({ control: inlineCustomerControl, name: 'phone' }).field;
+  const newCustomer = inlineCustomerName.value;
+  const phone = inlineCustomerPhone.value;
+  const setNewCustomer = inlineCustomerName.onChange;
+  const setPhone = inlineCustomerPhone.onChange;
   const [assignmentConflicts, setAssignmentConflicts] = useState<TripAssignmentConflict[]>([]);
   const [conflictConfirmationRequired, setConflictConfirmationRequired] = useState(false);
   const [conflictNotice, setConflictNotice] = useState('');
-  const [origin, setOrigin] = useState(''); const [destination, setDestination] = useState(''); const [price, setPrice] = useState(''); const [cost, setCost] = useState(''); const [notes, setNotes] = useState('');
   const [editingVatRateBasisPoints, setEditingVatRateBasisPoints] = useState<number | undefined>();
-  const [newCustomer, setNewCustomer] = useState(''); const [phone, setPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [loadingTrips, setLoadingTrips] = useState(true);
   const selectedKey = dateKey(selectedDate);
@@ -135,40 +202,69 @@ export default function Home() {
   };
   const goToToday = () => setSelectedDate(new Date());
   const changeTripStatus = async (status: Trip["status"]) => { if (!activeTrip) return; setSaving(true); setError(""); try { await updateTripStatus(activeTrip.id, status, trips); setActiveTrip(null); setNotice("סטטוס הנסיעה עודכן"); } catch(e) { setError(e instanceof Error ? e.message : "עדכון הנסיעה נכשל"); } finally { setSaving(false); } };
-  const openEditTrip = () => { if (!activeTrip) return; setTitle(activeTrip.title); setCustomerId(activeTrip.customerId); setStartTime(activeTrip.startAt.toLocaleTimeString("en-GB",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit",hour12:false})); setEndTime(activeTrip.endAt.toLocaleTimeString("en-GB",{timeZone:"Asia/Jerusalem",hour:"2-digit",minute:"2-digit",hour12:false})); setOrigin(activeTrip.origin??""); setDestination(activeTrip.destination??""); setPrice(String(activeTrip.customerPriceAgorot/100)); setCost(String(activeTrip.driverCostAgorot/100)); setNotes(activeTrip.notes??""); setVehicleId(activeTrip.vehicleId??""); setDriverId(activeTrip.driverId??""); setEditingVatRateBasisPoints(activeTrip.vatRateBasisPoints); setAssignmentConflicts([]); setConflictConfirmationRequired(false); setConflictNotice(''); setSelectedDate(activeTrip.startAt); setEditingTripId(activeTrip.id); setActiveTrip(null); setFormOpen(true); };
-  const resetTripForm = () => { setTitle(''); setCustomerId(''); setStartTime('09:00'); setEndTime('10:00'); setVehicleId(''); setDriverId(''); setAssignmentConflicts([]); setConflictConfirmationRequired(false); setConflictNotice(''); setOrigin(''); setDestination(''); setPrice(''); setCost(''); setNotes(''); setEditingVatRateBasisPoints(undefined); };
-  const saveTrip = async (confirmConflicts = false) => {
-    const customer = customers.find((item) => item.id === customerId);
-    if (!customer || (!customer.isActive && !editingTripId) || !title.trim()) { setError('יש לבחור לקוח פעיל ולמלא כותרת לנסיעה'); return; }
-    const startAt = parseJerusalemDateTime(selectedKey, startTime);
-    const endAt = parseJerusalemDateTime(selectedKey, endTime);
-    if (!startAt || !endAt || endAt <= startAt || Number(price)<0 || Number(cost)<0) { setError('יש לבדוק את השעות ואת הסכומים'); return; }
-    const vehicle = vehicles.find((item) => item.id === vehicleId);
-    const driver = drivers.find((item) => item.id === driverId);
-    if (vehicleId && !vehicle) { setError('הרכב שנבחר אינו זמין'); return; }
-    if (driverId && !driver) { setError('הנהג שנבחר אינו זמין'); return; }
+  const openEditTrip = () => {
+    if (!activeTrip) return;
+    reset({
+      title: activeTrip.title,
+      customerId: activeTrip.customerId,
+      startTime: activeTrip.startAt.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }),
+      endTime: activeTrip.endAt.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false }),
+      origin: activeTrip.origin ?? '',
+      destination: activeTrip.destination ?? '',
+      price: String(activeTrip.customerPriceAgorot / 100),
+      cost: String(activeTrip.driverCostAgorot / 100),
+      notes: activeTrip.notes ?? '',
+      vehicleId: activeTrip.vehicleId ?? '',
+      driverId: activeTrip.driverId ?? '',
+    });
+    setEditingVatRateBasisPoints(activeTrip.vatRateBasisPoints);
+    setAssignmentConflicts([]);
+    setConflictConfirmationRequired(false);
+    setConflictNotice('');
+    setSelectedDate(activeTrip.startAt);
+    setEditingTripId(activeTrip.id);
+    setActiveTrip(null);
+    setFormOpen(true);
+  };
+  const resetTripForm = () => {
+    reset(emptyTripForm);
+    setAssignmentConflicts([]);
+    setConflictConfirmationRequired(false);
+    setConflictNotice('');
+    setEditingVatRateBasisPoints(undefined);
+  };
+  const persistTrip = async (values: TripFormValues, confirmConflicts = false) => {
+    const customer = customers.find((item) => item.id === values.customerId);
+    if (!customer || (!customer.isActive && !editingTripId)) { setError('יש לבחור לקוח פעיל'); return; }
+    const startAt = parseJerusalemDateTime(selectedKey, values.startTime);
+    const endAt = parseJerusalemDateTime(selectedKey, values.endTime);
+    if (!startAt || !endAt || endAt <= startAt) { setError('יש לבדוק את השעות'); return; }
+    const vehicle = vehicles.find((item) => item.id === values.vehicleId);
+    const driver = drivers.find((item) => item.id === values.driverId);
+    if (values.vehicleId && !vehicle) { setError('הרכב שנבחר אינו זמין'); return; }
+    if (values.driverId && !driver) { setError('הנהג שנבחר אינו זמין'); return; }
     if (driver && driver.status !== 'ACTIVE') { setError('לא ניתן לשבץ נהג שאינו פעיל'); return; }
     if (vehicle && (vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')) {
       setError('לא ניתן לשבץ רכב שאינו זמין');
       return;
     }
-    if (vehicle && (vehicle.status === 'IN_USE' || vehicle.currentDriverId) && vehicle.currentDriverId !== driverId) {
+    if (vehicle && (vehicle.status === 'IN_USE' || vehicle.currentDriverId) && vehicle.currentDriverId !== values.driverId) {
       setError('הרכב מוחזק כעת בידי נהג אחר');
       return;
     }
-    if (driver?.currentAssignmentId && vehicleId && vehicle?.currentDriverId !== driver.id) {
+    if (driver?.currentAssignmentId && values.vehicleId && vehicle?.currentDriverId !== driver.id) {
       setError('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
       return;
     }
     const tripData: NewTrip = {
-      title: title.trim(), customerId, customerName: customer.name, startAt, endAt,
-      vehicleId: vehicleId || undefined, driverId: driverId || undefined,
-      origin: origin.trim() || undefined, destination: destination.trim() || undefined,
-      customerPriceAgorot: moneyToAgorot(price), driverCostAgorot: moneyToAgorot(cost),
+      title: values.title.trim(), customerId: values.customerId, customerName: customer.name, startAt, endAt,
+      vehicleId: values.vehicleId || undefined, driverId: values.driverId || undefined,
+      origin: values.origin.trim() || undefined, destination: values.destination.trim() || undefined,
+      customerPriceAgorot: moneyToAgorot(values.price), driverCostAgorot: moneyToAgorot(values.cost),
       ...(businessSettings.defaultVatRateBasisPoints !== undefined || editingVatRateBasisPoints !== undefined
         ? { vatRateBasisPoints: businessSettings.defaultVatRateBasisPoints ?? editingVatRateBasisPoints }
         : {}),
-      notes: notes.trim() || undefined,
+      notes: values.notes.trim() || undefined,
     };
     const conflicts = findTripAssignmentConflicts(trips, tripData, editingTripId ?? undefined);
     setAssignmentConflicts(conflicts);
@@ -195,7 +291,17 @@ export default function Home() {
     }
     finally {setSaving(false);}
   };
-  const saveCustomer = async () => { if(!newCustomer.trim()) return; setSaving(true); setError(''); try {const ref=await createCustomer({name:newCustomer.trim(),phone:phone.trim()}); setCustomerId(ref.id); setNewCustomer('');setPhone('');setCustomerOpen(false);setNotice('הלקוח נוסף');}catch(e){setError(e instanceof Error?e.message:'שמירת הלקוח נכשלה');}finally{setSaving(false);} };
+  const runSaveTrip = (confirmConflicts: boolean) => handleSubmit(
+    (values) => persistTrip(values, confirmConflicts),
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי הנסיעה'),
+  )();
+  const saveTrip = (confirmConflicts = false) => runSaveTrip(confirmConflicts);
+  const persistCustomer = async (values: InlineCustomerValues) => { setSaving(true); setError(''); try {const ref=await createCustomer({name:values.name,phone:values.phone.trim()}); setValue('customerId', ref.id); resetInlineCustomer({ name: '', phone: '' });setCustomerOpen(false);setNotice('הלקוח נוסף');}catch(e){setError(e instanceof Error?e.message:'שמירת הלקוח נכשלה');}finally{setSaving(false);} };
+  const runSaveCustomer = () => handleInlineCustomerSubmit(
+    persistCustomer,
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי הלקוח'),
+  )();
+  const saveCustomer = runSaveCustomer;
   if (!firebaseConfigured) return <YStack flex={1} alignItems="center" justifyContent="center" padding="$5" backgroundColor="$gray1"><Card elevate padding="$5" maxWidth={520} gap="$3"><H1>הגדרת המערכת</H1><Paragraph>יש להגדיר את פרטי Firebase בקובץ ‎.env‎.</Paragraph></Card></YStack>;
   if (loading) return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>טוען…</Paragraph></YStack>;
   if (!user) return <YStack flex={1} alignItems="center" justifyContent="center" padding="$4" backgroundColor="$gray1"><Card elevate padding="$5" gap="$4" maxWidth={420} width="100%"><H1 textAlign="center">ניהול הסעות</H1><Paragraph textAlign="center">יומן תפעולי לניהול הנסיעות והצי</Paragraph><Button theme="blue" onPress={async()=>{try{setError('');await signInWithGoogle();}catch(e){setError(e instanceof Error?e.message:'ההתחברות נכשלה');}}}>התחברות באמצעות Google</Button>{error?<Paragraph color="$red10">{error}</Paragraph>:null}</Card></YStack>;

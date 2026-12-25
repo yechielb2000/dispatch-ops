@@ -33,6 +33,70 @@ import { listenBusinessSettings } from '../src/features/settings/repository';
 import type { BusinessSettings } from '../src/features/settings/repository';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
 import { durationBetweenTimes } from '../src/features/calendar/timeRange';
+import { formatIlsAgorot as ils } from '../src/features/finance/money';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+
+const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש להזין תאריך תקין').refine((value) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, 'יש להזין תאריך תקין');
+const recurrenceSchema = z.object({
+  editScope: z.enum(['THIS_OCCURRENCE', 'THIS_AND_FUTURE', 'ENTIRE_SERIES']),
+  scopeDate: z.string(),
+  frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM']),
+  interval: z.string().regex(/^[1-9]\d*$/, 'יש להזין מרווח חיובי'),
+  weekdays: z.array(z.number().int().min(0).max(6)),
+  startDate: dateKeySchema,
+  endDate: dateKeySchema,
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
+  endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
+  customerId: z.string().min(1, 'יש לבחור לקוח'),
+  title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
+  origin: z.string(),
+  destination: z.string(),
+  driverId: z.string(),
+  vehicleId: z.string(),
+  price: z.string().refine((value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
+  cost: z.string().refine((value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
+  notes: z.string(),
+}).superRefine((values, context) => {
+  if (values.endDate < values.startDate) {
+    context.addIssue({ code: 'custom', path: ['endDate'], message: 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה' });
+  }
+  const [startHour, startMinute] = values.startTime.split(':').map(Number);
+  const [endHour, endMinute] = values.endTime.split(':').map(Number);
+  if ((endHour * 60 + endMinute) <= (startHour * 60 + startMinute)) {
+    context.addIssue({ code: 'custom', path: ['endTime'], message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה' });
+  }
+  if ((values.frequency === 'WEEKLY' || values.frequency === 'CUSTOM') && values.weekdays.length === 0) {
+    context.addIssue({ code: 'custom', path: ['weekdays'], message: 'יש לבחור לפחות יום אחד' });
+  }
+});
+type RecurrenceFormValues = z.infer<typeof recurrenceSchema>;
+const defaultRecurrenceForm = (): RecurrenceFormValues => ({
+  editScope: 'THIS_OCCURRENCE',
+  scopeDate: '',
+  frequency: 'WEEKLY',
+  interval: '1',
+  weekdays: [weekdayForDate(todayInIsrael())],
+  startDate: todayInIsrael(),
+  endDate: addCalendarDays(todayInIsrael(), 30),
+  startTime: '09:00',
+  endTime: '10:00',
+  customerId: '',
+  title: '',
+  origin: '',
+  destination: '',
+  driverId: '',
+  vehicleId: '',
+  price: '',
+  cost: '',
+  notes: '',
+});
+const cancellationSchema = z.object({ reason: z.string().trim().min(1, 'יש להזין סיבת ביטול') });
+type CancellationValues = z.infer<typeof cancellationSchema>;
 
 const weekdays = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const frequencies: RecurrenceFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'];
@@ -64,7 +128,6 @@ const weekdayForDate = (date: string) => new Date(`${date}T00:00:00.000Z`).getUT
 const israelDateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
 const israelTime = (date: Date) => date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false });
 const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
-const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function RecurrencesScreen() {
   const router = useRouter();
@@ -72,7 +135,7 @@ export default function RecurrencesScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month' });
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
   const [seriesList, setSeriesList] = useState<TripSeries[]>([]);
   const [expandedSeriesId, setExpandedSeriesId] = useState<string | null>(null);
   const [seriesOccurrences, setSeriesOccurrences] = useState<Trip[]>([]);
@@ -81,29 +144,39 @@ export default function RecurrencesScreen() {
   const [seriesId, setSeriesId] = useState('');
   const [editingSeries, setEditingSeries] = useState<TripSeries | null>(null);
   const [editingOccurrence, setEditingOccurrence] = useState<Trip | null>(null);
-  const [editScope, setEditScope] = useState<SeriesEditScope>('THIS_OCCURRENCE');
-  const [scopeDate, setScopeDate] = useState('');
-  const [frequency, setFrequency] = useState<RecurrenceFrequency>('WEEKLY');
-  const [interval, setInterval] = useState('1');
-  const [selectedWeekdays, setSelectedWeekdays] = useState<number[]>([weekdayForDate(todayInIsrael())]);
-  const [startDate, setStartDate] = useState(todayInIsrael);
-  const [endDate, setEndDate] = useState(() => addCalendarDays(todayInIsrael(), 30));
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('10:00');
-  const [customerId, setCustomerId] = useState('');
-  const [title, setTitle] = useState('');
-  const [origin, setOrigin] = useState('');
-  const [destination, setDestination] = useState('');
-  const [driverId, setDriverId] = useState('');
-  const [vehicleId, setVehicleId] = useState('');
-  const [price, setPrice] = useState('');
-  const [cost, setCost] = useState('');
-  const [notes, setNotes] = useState('');
+  const recurrenceForm = useForm<RecurrenceFormValues>({
+    resolver: zodResolver(recurrenceSchema),
+    defaultValues: defaultRecurrenceForm(),
+  });
+  const { handleSubmit, reset, setValue, getValues, watch } = recurrenceForm;
+  const recurrenceValues = watch();
+  const { editScope, scopeDate, frequency, interval, weekdays: selectedWeekdays, startDate, endDate, startTime, endTime, customerId, title, origin, destination, driverId, vehicleId, price, cost, notes } = recurrenceValues;
+  const setEditScope = (value: SeriesEditScope) => setValue('editScope', value, { shouldDirty: true });
+  const setScopeDate = (value: string) => setValue('scopeDate', value, { shouldDirty: true });
+  const setFrequency = (value: RecurrenceFrequency) => setValue('frequency', value, { shouldDirty: true });
+  const setInterval = (value: string) => setValue('interval', value, { shouldDirty: true });
+  const setSelectedWeekdays = (value: number[] | ((current: number[]) => number[])) => setValue('weekdays', typeof value === 'function' ? value(getValues('weekdays')) : value, { shouldDirty: true });
+  const setStartDate = (value: string) => setValue('startDate', value, { shouldDirty: true });
+  const setEndDate = (value: string) => setValue('endDate', value, { shouldDirty: true });
+  const setStartTime = (value: string) => setValue('startTime', value, { shouldDirty: true });
+  const setEndTime = (value: string) => setValue('endTime', value, { shouldDirty: true });
+  const setCustomerId = (value: string) => setValue('customerId', value, { shouldDirty: true });
+  const setTitle = (value: string) => setValue('title', value, { shouldDirty: true });
+  const setOrigin = (value: string) => setValue('origin', value, { shouldDirty: true });
+  const setDestination = (value: string) => setValue('destination', value, { shouldDirty: true });
+  const setDriverId = (value: string) => setValue('driverId', value, { shouldDirty: true });
+  const setVehicleId = (value: string) => setValue('vehicleId', value, { shouldDirty: true });
+  const setPrice = (value: string) => setValue('price', value, { shouldDirty: true });
+  const setCost = (value: string) => setValue('cost', value, { shouldDirty: true });
+  const setNotes = (value: string) => setValue('notes', value, { shouldDirty: true });
   const [conflicts, setConflicts] = useState<TripAssignmentConflict[]>([]);
   const [conflictConfirmationRequired, setConflictConfirmationRequired] = useState(false);
   const [pendingConflictSeriesId, setPendingConflictSeriesId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ series: TripSeries; trip?: Trip } | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
+  const cancellationForm = useForm<CancellationValues>({ resolver: zodResolver(cancellationSchema), defaultValues: { reason: '' } });
+  const { control: cancellationControl, handleSubmit: handleCancellationSubmit, reset: resetCancellationForm, setValue: setCancellationValue, watch: watchCancellation } = cancellationForm;
+  const cancelReason = watchCancellation('reason');
+  const setCancelReason = (value: string) => setCancellationValue('reason', value, { shouldDirty: true });
   const [cancelling, setCancelling] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingSeriesId, setSavingSeriesId] = useState<string | null>(null);
@@ -152,24 +225,7 @@ export default function RecurrencesScreen() {
     setSeriesId('');
     setEditingSeries(null);
     setEditingOccurrence(null);
-    setEditScope('THIS_OCCURRENCE');
-    setScopeDate('');
-    setFrequency('WEEKLY');
-    setInterval('1');
-    setSelectedWeekdays([weekdayForDate(todayInIsrael())]);
-    setStartDate(todayInIsrael());
-    setEndDate(addCalendarDays(todayInIsrael(), 30));
-    setStartTime('09:00');
-    setEndTime('10:00');
-    setCustomerId('');
-    setTitle('');
-    setOrigin('');
-    setDestination('');
-    setDriverId('');
-    setVehicleId('');
-    setPrice('');
-    setCost('');
-    setNotes('');
+    reset(defaultRecurrenceForm());
     setConflicts([]);
     setConflictConfirmationRequired(false);
   };
@@ -241,19 +297,22 @@ export default function RecurrencesScreen() {
     setEditingSeries(series);
     setEditingOccurrence(trip);
     setSeriesId(series.id);
-    setEditScope('THIS_OCCURRENCE');
-    setScopeDate(israelDateKey(trip.startAt));
-    setCustomerId(trip.customerId);
-    setTitle(trip.title);
-    setOrigin(trip.origin ?? '');
-    setDestination(trip.destination ?? '');
-    setDriverId(trip.driverId ?? '');
-    setVehicleId(trip.vehicleId ?? '');
-    setPrice(String(trip.customerPriceAgorot / 100));
-    setCost(String(trip.driverCostAgorot / 100));
-    setNotes(trip.notes ?? '');
-    setStartTime(israelTime(trip.startAt));
-    setEndTime(israelTime(trip.endAt));
+    reset({
+      ...defaultRecurrenceForm(),
+      editScope: 'THIS_OCCURRENCE',
+      scopeDate: israelDateKey(trip.startAt),
+      customerId: trip.customerId,
+      title: trip.title,
+      origin: trip.origin ?? '',
+      destination: trip.destination ?? '',
+      driverId: trip.driverId ?? '',
+      vehicleId: trip.vehicleId ?? '',
+      price: String(trip.customerPriceAgorot / 100),
+      cost: String(trip.driverCostAgorot / 100),
+      notes: trip.notes ?? '',
+      startTime: israelTime(trip.startAt),
+      endTime: israelTime(trip.endAt),
+    });
     setConflicts([]);
     setConflictConfirmationRequired(false);
     setError('');
@@ -292,7 +351,7 @@ export default function RecurrencesScreen() {
     return { existingTrips, conflicts: [...found.values()] };
   };
 
-  const saveSeries = async (allowConflicts = false) => {
+  const persistSeries = async (allowConflicts = false) => {
     setSaving(true);
     setError('');
     setNotice('');
@@ -338,6 +397,10 @@ export default function RecurrencesScreen() {
       setSaving(false);
     }
   };
+  const saveSeries = (allowConflicts = false) => handleSubmit(
+    () => persistSeries(allowConflicts),
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי הסדרה'),
+  )();
 
   const resumeMaterialization = async (series: TripSeries, allowConflicts = false) => {
     setSavingSeriesId(series.id);
@@ -393,7 +456,7 @@ export default function RecurrencesScreen() {
     }
   };
 
-  const saveOccurrenceEdit = async (allowConflicts = false) => {
+  const persistOccurrenceEdit = async (allowConflicts = false) => {
     if (!editingSeries || !editingOccurrence) return;
     setSaving(true);
     setError('');
@@ -430,6 +493,10 @@ export default function RecurrencesScreen() {
       setSaving(false);
     }
   };
+  const saveOccurrenceEdit = (allowConflicts = false) => handleSubmit(
+    () => persistOccurrenceEdit(allowConflicts),
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי המופע'),
+  )();
 
   const openCancellation = (series: TripSeries, trip?: Trip) => {
     setCancelTarget({ series, trip });
@@ -437,26 +504,22 @@ export default function RecurrencesScreen() {
     setError('');
   };
 
-  const confirmCancellation = async () => {
+  const persistCancellation = async (values: CancellationValues) => {
     if (!cancelTarget) return;
-    if (!cancelReason.trim()) {
-      setError('יש להזין סיבת ביטול');
-      return;
-    }
     setCancelling(true);
     setError('');
     try {
       if (cancelTarget.trip) {
-        await updateTripStatus(cancelTarget.trip.id, 'cancelled', seriesOccurrences, cancelReason);
+        await updateTripStatus(cancelTarget.trip.id, 'cancelled', seriesOccurrences, values.reason);
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
         setNotice('המופע בוטל ונשמרה סיבת הביטול');
       } else {
-        const count = await cancelFutureTripSeriesOccurrences(cancelTarget.series.id, cancelReason, seriesOccurrences);
+        const count = await cancelFutureTripSeriesOccurrences(cancelTarget.series.id, values.reason, seriesOccurrences);
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
         setNotice(`הסדרה נעצרה; בוטלו ${count} נסיעות עתידיות`);
       }
       setCancelTarget(null);
-      setCancelReason('');
+      resetCancellationForm({ reason: '' });
     } catch (cause) {
       if (cause instanceof TripSeriesCancellationError) {
         setError(`בוטלו ${cause.cancelledCount} נסיעות לפני שגיאה: ${cause.originalError.message}`);
@@ -467,6 +530,10 @@ export default function RecurrencesScreen() {
       setCancelling(false);
     }
   };
+  const confirmCancellation = () => handleCancellationSubmit(
+    persistCancellation,
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש להזין סיבת ביטול'),
+  )();
 
   if (!firebaseConfigured || loading || !user) {
     return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;

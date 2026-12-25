@@ -1,4 +1,4 @@
-import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, Timestamp, where } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, Timestamp, updateDoc, where } from 'firebase/firestore';
 import type { Transaction } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
 import { calculateVatAgorot, tripReceivableAgorot } from '../finance/money';
@@ -444,6 +444,7 @@ export const tripFromData = (id: string, data: Record<string, unknown>): Trip =>
     notes: optionalString('notes'),
     seriesId: optionalString('seriesId'),
     occurrenceKey: optionalString('occurrenceKey'),
+    googleCalendarEventId: optionalString('googleCalendarEventId'),
     createdAt: data.createdAt.toDate(),
   };
 };
@@ -478,6 +479,9 @@ export const getAllTrips = async () => {
   const snapshot = await getDocs(query(collection(db, 'trips'), orderBy('startAt', 'desc')));
   return snapshot.docs.map((tripDoc) => tripFromData(tripDoc.id, tripDoc.data()));
 };
+
+export const saveGoogleCalendarEventId = (tripId: string, eventId: string) =>
+  updateDoc(doc(db, 'trips', tripId), { googleCalendarEventId: eventId, calendarSyncStatus: 'synced' });
 
 export const listenAllTrips = (next: (items: Trip[]) => void, fail: (error: Error) => void) => onSnapshot(
   query(collection(db, 'trips'), orderBy('startAt', 'desc')),

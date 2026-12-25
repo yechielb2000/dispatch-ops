@@ -4,6 +4,7 @@ export interface Trip {
   id: string;
   seriesId?: string;
   occurrenceKey?: string;
+  googleCalendarEventId?: string;
   title: string;
   customerId: string;
   customerName: string;

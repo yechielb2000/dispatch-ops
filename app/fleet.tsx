@@ -28,6 +28,9 @@ import { jerusalemDateTimeFields, parseJerusalemDateTime } from '../src/lib/date
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { DateTimeField } from '../src/ui/DateTimeField';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 type FleetTab = 'vehicles' | 'drivers' | 'assignments';
 type RecordForm = 'vehicles' | 'drivers';
@@ -53,6 +56,72 @@ const validIsoDate = (value: string) => {
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 };
+const optionalIsoDate = z.string().refine((value) => !value || validIsoDate(value), 'יש להזין תאריך בפורמט YYYY-MM-DD');
+const optionalInteger = (min: number, max = Number.MAX_SAFE_INTEGER) => z.string().refine((value) =>
+  !value || (/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max),
+  'יש להזין מספר שלם תקין',
+);
+const vehicleSchema = z.object({
+  vehicleName: z.string().trim().min(1, 'יש להזין שם רכב'),
+  registrationNumber: z.string().trim().min(1, 'יש להזין מספר רישוי'),
+  manufacturer: z.string(),
+  model: z.string(),
+  year: optionalInteger(1900, 2200),
+  seatCount: optionalInteger(1),
+  vehicleStatus: z.enum(['AVAILABLE', 'IN_USE', 'MAINTENANCE', 'OUT_OF_SERVICE']),
+  testExpiryDate: optionalIsoDate,
+  insuranceExpiryDate: optionalIsoDate,
+  safetyOfficerName: z.string(),
+  safetyOfficerPhone: z.string(),
+  vehicleNotes: z.string(),
+});
+type VehicleFormValues = z.infer<typeof vehicleSchema>;
+const defaultVehicleForm: VehicleFormValues = {
+  vehicleName: '', registrationNumber: '', manufacturer: '', model: '', year: '', seatCount: '',
+  vehicleStatus: 'AVAILABLE', testExpiryDate: '', insuranceExpiryDate: '', safetyOfficerName: '',
+  safetyOfficerPhone: '', vehicleNotes: '',
+};
+const driverSchema = z.object({
+  driverName: z.string().trim().min(1, 'יש להזין שם נהג'),
+  driverPhone: z.string(),
+  driverEmail: z.string().trim().email('יש להזין כתובת אימייל תקינה').or(z.literal('')),
+  licenseNumber: z.string(),
+  licenseExpiryDate: optionalIsoDate,
+  driverNotes: z.string(),
+  driverStatus: z.enum(['ACTIVE', 'INACTIVE']),
+});
+type DriverFormValues = z.infer<typeof driverSchema>;
+const defaultDriverForm: DriverFormValues = {
+  driverName: '', driverPhone: '', driverEmail: '', licenseNumber: '', licenseExpiryDate: '',
+  driverNotes: '', driverStatus: 'ACTIVE',
+};
+const handoverSchema = z.object({
+  selectedVehicleId: z.string().min(1, 'יש לבחור רכב'),
+  selectedDriverId: z.string().min(1, 'יש לבחור נהג'),
+  startDate: z.string(),
+  startTime: z.string(),
+  startMileage: optionalInteger(0),
+  startNotes: z.string(),
+}).refine((values) => Boolean(parseJerusalemDateTime(values.startDate, values.startTime)), {
+  path: ['startDate'],
+  message: 'יש להזין תאריך ושעה תקינים לפי שעון ישראל',
+});
+type HandoverFormValues = z.infer<typeof handoverSchema>;
+const defaultHandoverForm: HandoverFormValues = {
+  selectedVehicleId: '', selectedDriverId: '', startDate: '', startTime: '', startMileage: '', startNotes: '',
+};
+const returnSchema = z.object({
+  endDate: z.string(),
+  endTime: z.string(),
+  endMileage: optionalInteger(0),
+  endNotes: z.string(),
+  endCondition: z.string().trim().min(1, 'יש לתעד את מצב הרכב בהחזרה'),
+}).refine((values) => Boolean(parseJerusalemDateTime(values.endDate, values.endTime)), {
+  path: ['endDate'],
+  message: 'יש להזין תאריך ושעה תקינים לפי שעון ישראל',
+});
+type ReturnFormValues = z.infer<typeof returnSchema>;
+const defaultReturnForm: ReturnFormValues = { endDate: '', endTime: '', endMileage: '', endNotes: '', endCondition: '' };
 
 const daysUntil = (isoDate: string) => {
   const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
@@ -96,41 +165,56 @@ export default function FleetScreen() {
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [returningAssignment, setReturningAssignment] = useState<VehicleAssignment | null>(null);
-  const [selectedVehicleId, setSelectedVehicleId] = useState('');
-  const [selectedDriverId, setSelectedDriverId] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [startMileage, setStartMileage] = useState('');
-  const [startNotes, setStartNotes] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [endTime, setEndTime] = useState('');
-  const [endMileage, setEndMileage] = useState('');
-  const [endNotes, setEndNotes] = useState('');
-  const [endCondition, setEndCondition] = useState('');
+  const handoverForm = useForm<HandoverFormValues>({ resolver: zodResolver(handoverSchema), defaultValues: defaultHandoverForm });
+  const { handleSubmit: handleHandoverSubmit, reset: resetHandover, setValue: setHandoverValue, watch: watchHandover } = handoverForm;
+  const handoverValues = watchHandover();
+  const { selectedVehicleId, selectedDriverId, startDate, startTime, startMileage, startNotes } = handoverValues;
+  const setSelectedVehicleId = (value: string) => setHandoverValue('selectedVehicleId', value, { shouldDirty: true });
+  const setSelectedDriverId = (value: string) => setHandoverValue('selectedDriverId', value, { shouldDirty: true });
+  const setStartDate = (value: string) => setHandoverValue('startDate', value, { shouldDirty: true });
+  const setStartTime = (value: string) => setHandoverValue('startTime', value, { shouldDirty: true });
+  const setStartMileage = (value: string) => setHandoverValue('startMileage', value, { shouldDirty: true });
+  const setStartNotes = (value: string) => setHandoverValue('startNotes', value, { shouldDirty: true });
+  const returnForm = useForm<ReturnFormValues>({ resolver: zodResolver(returnSchema), defaultValues: defaultReturnForm });
+  const { handleSubmit: handleReturnSubmit, reset: resetReturn, setValue: setReturnValue, watch: watchReturn } = returnForm;
+  const returnValues = watchReturn();
+  const { endDate, endTime, endMileage, endNotes, endCondition } = returnValues;
+  const setEndDate = (value: string) => setReturnValue('endDate', value, { shouldDirty: true });
+  const setEndTime = (value: string) => setReturnValue('endTime', value, { shouldDirty: true });
+  const setEndMileage = (value: string) => setReturnValue('endMileage', value, { shouldDirty: true });
+  const setEndNotes = (value: string) => setReturnValue('endNotes', value, { shouldDirty: true });
+  const setEndCondition = (value: string) => setReturnValue('endCondition', value, { shouldDirty: true });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const [vehicleName, setVehicleName] = useState('');
-  const [registrationNumber, setRegistrationNumber] = useState('');
-  const [manufacturer, setManufacturer] = useState('');
-  const [model, setModel] = useState('');
-  const [year, setYear] = useState('');
-  const [seatCount, setSeatCount] = useState('');
-  const [vehicleStatus, setVehicleStatus] = useState<VehicleStatus>('AVAILABLE');
-  const [testExpiryDate, setTestExpiryDate] = useState('');
-  const [insuranceExpiryDate, setInsuranceExpiryDate] = useState('');
-  const [safetyOfficerName, setSafetyOfficerName] = useState('');
-  const [safetyOfficerPhone, setSafetyOfficerPhone] = useState('');
-  const [vehicleNotes, setVehicleNotes] = useState('');
-
-  const [driverName, setDriverName] = useState('');
-  const [driverPhone, setDriverPhone] = useState('');
-  const [driverEmail, setDriverEmail] = useState('');
-  const [licenseNumber, setLicenseNumber] = useState('');
-  const [licenseExpiryDate, setLicenseExpiryDate] = useState('');
-  const [driverNotes, setDriverNotes] = useState('');
-  const [driverStatus, setDriverStatus] = useState<DriverStatus>('ACTIVE');
+  const vehicleForm = useForm<VehicleFormValues>({ resolver: zodResolver(vehicleSchema), defaultValues: defaultVehicleForm });
+  const { handleSubmit: handleVehicleSubmit, reset: resetVehicle, setValue: setVehicleValue, watch: watchVehicle } = vehicleForm;
+  const vehicleValues = watchVehicle();
+  const { vehicleName, registrationNumber, manufacturer, model, year, seatCount, vehicleStatus, testExpiryDate, insuranceExpiryDate, safetyOfficerName, safetyOfficerPhone, vehicleNotes } = vehicleValues;
+  const setVehicleName = (value: string) => setVehicleValue('vehicleName', value, { shouldDirty: true });
+  const setRegistrationNumber = (value: string) => setVehicleValue('registrationNumber', value, { shouldDirty: true });
+  const setManufacturer = (value: string) => setVehicleValue('manufacturer', value, { shouldDirty: true });
+  const setModel = (value: string) => setVehicleValue('model', value, { shouldDirty: true });
+  const setYear = (value: string) => setVehicleValue('year', value, { shouldDirty: true });
+  const setSeatCount = (value: string) => setVehicleValue('seatCount', value, { shouldDirty: true });
+  const setVehicleStatus = (value: VehicleStatus) => setVehicleValue('vehicleStatus', value, { shouldDirty: true });
+  const setTestExpiryDate = (value: string) => setVehicleValue('testExpiryDate', value, { shouldDirty: true });
+  const setInsuranceExpiryDate = (value: string) => setVehicleValue('insuranceExpiryDate', value, { shouldDirty: true });
+  const setSafetyOfficerName = (value: string) => setVehicleValue('safetyOfficerName', value, { shouldDirty: true });
+  const setSafetyOfficerPhone = (value: string) => setVehicleValue('safetyOfficerPhone', value, { shouldDirty: true });
+  const setVehicleNotes = (value: string) => setVehicleValue('vehicleNotes', value, { shouldDirty: true });
+  const driverForm = useForm<DriverFormValues>({ resolver: zodResolver(driverSchema), defaultValues: defaultDriverForm });
+  const { handleSubmit: handleDriverSubmit, reset: resetDriver, setValue: setDriverValue, watch: watchDriver } = driverForm;
+  const driverValues = watchDriver();
+  const { driverName, driverPhone, driverEmail, licenseNumber, licenseExpiryDate, driverNotes, driverStatus } = driverValues;
+  const setDriverName = (value: string) => setDriverValue('driverName', value, { shouldDirty: true });
+  const setDriverPhone = (value: string) => setDriverValue('driverPhone', value, { shouldDirty: true });
+  const setDriverEmail = (value: string) => setDriverValue('driverEmail', value, { shouldDirty: true });
+  const setLicenseNumber = (value: string) => setDriverValue('licenseNumber', value, { shouldDirty: true });
+  const setLicenseExpiryDate = (value: string) => setDriverValue('licenseExpiryDate', value, { shouldDirty: true });
+  const setDriverNotes = (value: string) => setDriverValue('driverNotes', value, { shouldDirty: true });
+  const setDriverStatus = (value: DriverStatus) => setDriverValue('driverStatus', value, { shouldDirty: true });
 
   const expiryAlerts = useMemo(() => {
     const alerts: string[] = [];
@@ -171,25 +255,8 @@ export default function FleetScreen() {
   }, [loading, router, user]);
 
   const resetForm = () => {
-    setVehicleName('');
-    setRegistrationNumber('');
-    setManufacturer('');
-    setModel('');
-    setYear('');
-    setSeatCount('');
-    setVehicleStatus('AVAILABLE');
-    setTestExpiryDate('');
-    setInsuranceExpiryDate('');
-    setSafetyOfficerName('');
-    setSafetyOfficerPhone('');
-    setVehicleNotes('');
-    setDriverName('');
-    setDriverPhone('');
-    setDriverEmail('');
-    setLicenseNumber('');
-    setLicenseExpiryDate('');
-    setDriverNotes('');
-    setDriverStatus('ACTIVE');
+    resetVehicle(defaultVehicleForm);
+    resetDriver(defaultDriverForm);
     setEditingId(null);
   };
 
@@ -206,31 +273,35 @@ export default function FleetScreen() {
   };
 
   const openVehicle = (vehicle: Vehicle) => {
-    setVehicleName(vehicle.name);
-    setRegistrationNumber(vehicle.registrationNumber);
-    setManufacturer(vehicle.manufacturer ?? '');
-    setModel(vehicle.model ?? '');
-    setYear(vehicle.year?.toString() ?? '');
-    setSeatCount(vehicle.seatCount?.toString() ?? '');
-    setVehicleStatus(vehicle.status);
-    setTestExpiryDate(vehicle.testExpiryDate ?? '');
-    setInsuranceExpiryDate(vehicle.insuranceExpiryDate ?? '');
-    setSafetyOfficerName(vehicle.safetyOfficerName ?? '');
-    setSafetyOfficerPhone(vehicle.safetyOfficerPhone ?? '');
-    setVehicleNotes(vehicle.notes ?? '');
+    resetVehicle({
+      vehicleName: vehicle.name,
+      registrationNumber: vehicle.registrationNumber,
+      manufacturer: vehicle.manufacturer ?? '',
+      model: vehicle.model ?? '',
+      year: vehicle.year?.toString() ?? '',
+      seatCount: vehicle.seatCount?.toString() ?? '',
+      vehicleStatus: vehicle.status,
+      testExpiryDate: vehicle.testExpiryDate ?? '',
+      insuranceExpiryDate: vehicle.insuranceExpiryDate ?? '',
+      safetyOfficerName: vehicle.safetyOfficerName ?? '',
+      safetyOfficerPhone: vehicle.safetyOfficerPhone ?? '',
+      vehicleNotes: vehicle.notes ?? '',
+    });
     setEditingId(vehicle.id);
     setError('');
     setFormKind('vehicles');
   };
 
   const openDriver = (driver: Driver) => {
-    setDriverName(driver.fullName);
-    setDriverPhone(driver.phone ?? '');
-    setDriverEmail(driver.email ?? '');
-    setLicenseNumber(driver.licenseNumber ?? '');
-    setLicenseExpiryDate(driver.licenseExpiryDate ?? '');
-    setDriverNotes(driver.notes ?? '');
-    setDriverStatus(driver.status);
+    resetDriver({
+      driverName: driver.fullName,
+      driverPhone: driver.phone ?? '',
+      driverEmail: driver.email ?? '',
+      licenseNumber: driver.licenseNumber ?? '',
+      licenseExpiryDate: driver.licenseExpiryDate ?? '',
+      driverNotes: driver.notes ?? '',
+      driverStatus: driver.status,
+    });
     setEditingId(driver.id);
     setError('');
     setFormKind('drivers');
@@ -238,52 +309,31 @@ export default function FleetScreen() {
 
   const openNewHandover = () => {
     const now = jerusalemDateTimeFields(new Date());
-    setSelectedVehicleId('');
-    setSelectedDriverId('');
-    setStartDate(now.date);
-    setStartTime(now.time);
-    setStartMileage('');
-    setStartNotes('');
+    resetHandover({ ...defaultHandoverForm, startDate: now.date, startTime: now.time });
     setError('');
     setHandoverOpen(true);
   };
 
   const openReturn = (assignment: VehicleAssignment) => {
     const now = jerusalemDateTimeFields(new Date());
-    setEndDate(now.date);
-    setEndTime(now.time);
-    setEndMileage('');
-    setEndNotes('');
-    setEndCondition('');
+    resetReturn({ ...defaultReturnForm, endDate: now.date, endTime: now.time });
     setError('');
     setReturningAssignment(assignment);
   };
 
-  const saveHandover = async () => {
-    if (!selectedVehicleId || !selectedDriverId) {
-      setError('יש לבחור רכב ונהג');
-      return;
-    }
-    const startAt = parseJerusalemDateTime(startDate, startTime);
-    if (!startAt) {
-      setError('יש להזין תאריך ושעה תקינים לפי שעון ישראל');
-      return;
-    }
-    const mileage = startMileage.trim() ? Number(startMileage) : undefined;
-    if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-      setError('הקילומטראז׳ חייב להיות מספר שלם שאינו שלילי');
-      return;
-    }
-
+  const persistHandover = async (values: HandoverFormValues) => {
+    const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
+    if (!startAt) return;
+    const mileage = values.startMileage ? Number(values.startMileage) : undefined;
     setSaving(true);
     setError('');
     try {
       await createVehicleAssignment({
-        vehicleId: selectedVehicleId,
-        driverId: selectedDriverId,
+        vehicleId: values.selectedVehicleId,
+        driverId: values.selectedDriverId,
         startAt,
         startMileage: mileage,
-        startNotes,
+        startNotes: values.startNotes,
       });
       setHandoverOpen(false);
       setNotice('מסירת הרכב נשמרה');
@@ -294,24 +344,24 @@ export default function FleetScreen() {
     }
   };
 
-  const saveReturn = async () => {
+  const showFormValidationError = (validationErrors: Record<string, { message?: string } | undefined>, fallback: string) => {
+    setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? fallback);
+  };
+  const saveHandover = () => handleHandoverSubmit(
+    persistHandover,
+    (validationErrors) => showFormValidationError(validationErrors, 'יש לבדוק את פרטי המסירה'),
+  )();
+
+  const persistReturn = async (values: ReturnFormValues) => {
     if (!returningAssignment) return;
-    const endAt = parseJerusalemDateTime(endDate, endTime);
+    const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
     if (!endAt) {
       setError('יש להזין תאריך ושעה תקינים לפי שעון ישראל');
       return;
     }
-    const mileage = endMileage.trim() ? Number(endMileage) : undefined;
-    if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-      setError('הקילומטראז׳ חייב להיות מספר שלם שאינו שלילי');
-      return;
-    }
+    const mileage = values.endMileage ? Number(values.endMileage) : undefined;
     if (endAt.getTime() <= returningAssignment.startAt.getTime()) {
       setError('מועד ההחזרה חייב להיות מאוחר ממועד המסירה');
-      return;
-    }
-    if (!endCondition.trim()) {
-      setError('יש לתעד את מצב הרכב בהחזרה');
       return;
     }
     if (returningAssignment.startMileage !== undefined && mileage !== undefined && mileage < returningAssignment.startMileage) {
@@ -325,8 +375,8 @@ export default function FleetScreen() {
       await closeVehicleAssignment(returningAssignment.id, {
         endAt,
         endMileage: mileage,
-        endNotes,
-        endCondition,
+        endNotes: values.endNotes,
+        endCondition: values.endCondition,
       });
       setReturningAssignment(null);
       setNotice('החזרת הרכב נשמרה');
@@ -337,101 +387,81 @@ export default function FleetScreen() {
     }
   };
 
-  const saveRecord = async () => {
+  const saveReturn = () => handleReturnSubmit(
+    persistReturn,
+    (validationErrors) => showFormValidationError(validationErrors, 'יש לבדוק את פרטי ההחזרה'),
+  )();
+
+  const persistVehicle = async (values: VehicleFormValues) => {
     setError('');
-    if (formKind === 'vehicles') {
-      if (!vehicleName.trim() || !registrationNumber.trim()) {
-        setError('יש להזין שם רכב ומספר רישוי');
-        return;
-      }
-      if (!validIsoDate(testExpiryDate) || !validIsoDate(insuranceExpiryDate)) {
-        setError('יש להזין תאריכי טסט וביטוח בפורמט YYYY-MM-DD');
-        return;
-      }
-      const currentVehicle = vehicles.find((vehicle) => vehicle.id === editingId);
-      if (vehicleStatus === 'IN_USE' && !currentVehicle?.currentDriverId) {
-        setError('יש לשנות את מצב הרכב ל״בשימוש״ דרך תהליך מסירת רכב');
-        return;
-      }
-      if (currentVehicle?.currentDriverId && vehicleStatus !== 'IN_USE') {
-        setError('יש לרשום את החזרת הרכב לפני שינוי מצבו');
-        return;
-      }
-      const parsedYear = year.trim() ? Number(year) : undefined;
-      if (parsedYear !== undefined && (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2200)) {
-        setError('יש להזין שנת ייצור תקינה');
-        return;
-      }
-      const parsedSeatCount = seatCount.trim() ? Number(seatCount) : undefined;
-      if (parsedSeatCount !== undefined && (!Number.isInteger(parsedSeatCount) || parsedSeatCount < 1)) {
-        setError('יש להזין מספר מקומות ישיבה שלם וחיובי');
-        return;
-      }
-      const input: VehicleInput = {
-        name: vehicleName,
-        registrationNumber,
-        manufacturer,
-        model,
-        year: parsedYear,
-        seatCount: parsedSeatCount,
-        status: vehicleStatus,
-        testExpiryDate,
-        insuranceExpiryDate,
-        safetyOfficerName,
-        safetyOfficerPhone,
-        notes: vehicleNotes,
-      };
-      setSaving(true);
-      try {
-        if (editingId) await updateVehicle(editingId, input);
-        else await createVehicle(input);
-        setNotice(editingId ? 'פרטי הרכב עודכנו' : 'הרכב נוסף לצי');
-        setFormKind(null);
-        resetForm();
-      } catch (cause) {
-        setError(assignmentErrorMessage(cause, 'שמירת הרכב נכשלה'));
-      } finally {
-        setSaving(false);
-      }
+    const currentVehicle = vehicles.find((vehicle) => vehicle.id === editingId);
+    if (values.vehicleStatus === 'IN_USE' && !currentVehicle?.currentDriverId) {
+      setError('יש לשנות את מצב הרכב ל״בשימוש״ דרך תהליך מסירת רכב');
       return;
     }
-
-    if (formKind === 'drivers') {
-      if (!driverName.trim()) {
-        setError('יש להזין שם נהג');
-        return;
-      }
-      if (!validIsoDate(licenseExpiryDate)) {
-        setError('יש להזין תאריך תוקף רישיון בפורמט YYYY-MM-DD');
-        return;
-      }
-      if (driverStatus === 'INACTIVE' && drivers.some((driver) => driver.id === editingId && driver.currentAssignmentId)) {
-        setError('יש להשלים את החזרת הרכב לפני השבתת הנהג');
-        return;
-      }
-      const input: DriverInput = {
-        fullName: driverName,
-        phone: driverPhone,
-        email: driverEmail,
-        licenseNumber,
-        licenseExpiryDate,
-        notes: driverNotes,
-        status: driverStatus,
-      };
-      setSaving(true);
-      try {
-        if (editingId) await updateDriver(editingId, input);
-        else await createDriver(input);
-        setNotice(editingId ? 'פרטי הנהג עודכנו' : 'הנהג נוסף');
-        setFormKind(null);
-        resetForm();
-      } catch (cause) {
-        setError(assignmentErrorMessage(cause, 'שמירת הנהג נכשלה'));
-      } finally {
-        setSaving(false);
-      }
+    if (currentVehicle?.currentDriverId && values.vehicleStatus !== 'IN_USE') {
+      setError('יש לרשום את החזרת הרכב לפני שינוי מצבו');
+      return;
+    }
+    const input: VehicleInput = {
+      name: values.vehicleName.trim(),
+      registrationNumber: values.registrationNumber.trim(),
+      manufacturer: values.manufacturer,
+      model: values.model,
+      year: values.year ? Number(values.year) : undefined,
+      seatCount: values.seatCount ? Number(values.seatCount) : undefined,
+      status: values.vehicleStatus,
+      testExpiryDate: values.testExpiryDate,
+      insuranceExpiryDate: values.insuranceExpiryDate,
+      safetyOfficerName: values.safetyOfficerName,
+      safetyOfficerPhone: values.safetyOfficerPhone,
+      notes: values.vehicleNotes,
+    };
+    setSaving(true);
+    try {
+      if (editingId) await updateVehicle(editingId, input);
+      else await createVehicle(input);
+      setNotice(editingId ? 'פרטי הרכב עודכנו' : 'הרכב נוסף לצי');
+      setFormKind(null);
+      resetForm();
+    } catch (cause) {
+      setError(assignmentErrorMessage(cause, 'שמירת הרכב נכשלה'));
+    } finally {
+      setSaving(false);
     }
   };
+
+  const persistDriver = async (values: DriverFormValues) => {
+    setError('');
+    if (values.driverStatus === 'INACTIVE' && drivers.some((driver) => driver.id === editingId && driver.currentAssignmentId)) {
+      setError('יש להשלים את החזרת הרכב לפני השבתת הנהג');
+      return;
+    }
+    const input: DriverInput = {
+      fullName: values.driverName.trim(),
+      phone: values.driverPhone,
+      email: values.driverEmail,
+      licenseNumber: values.licenseNumber,
+      licenseExpiryDate: values.licenseExpiryDate,
+      notes: values.driverNotes,
+      status: values.driverStatus,
+    };
+    setSaving(true);
+    try {
+      if (editingId) await updateDriver(editingId, input);
+      else await createDriver(input);
+      setNotice(editingId ? 'פרטי הנהג עודכנו' : 'הנהג נוסף');
+      setFormKind(null);
+      resetForm();
+    } catch (cause) {
+      setError(assignmentErrorMessage(cause, 'שמירת הנהג נכשלה'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveRecord = () => formKind === 'vehicles'
+    ? handleVehicleSubmit(persistVehicle, (validationErrors) => showFormValidationError(validationErrors, 'יש לבדוק את פרטי הרכב'))()
+    : handleDriverSubmit(persistDriver, (validationErrors) => showFormValidationError(validationErrors, 'יש לבדוק את פרטי הנהג'))();
 
   if (!firebaseConfigured || loading || !user) {
     return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;

@@ -11,6 +11,8 @@ export interface BusinessSettings {
   address?: string;
   defaultVatRateBasisPoints?: number;
   defaultCalendarView: CalendarView;
+  calendarSyncEnabled: boolean;
+  logoDriveFileId?: string;
   updatedAt?: Date;
 }
 
@@ -30,6 +32,12 @@ const parseSettings = (value: Record<string, unknown>): BusinessSettings => {
   if (view !== undefined && view !== 'month') {
     throw new Error('Business settings contain an invalid calendar view');
   }
+  if (value.calendarSyncEnabled !== undefined && typeof value.calendarSyncEnabled !== 'boolean') {
+    throw new Error('Business settings contain an invalid calendar sync approval');
+  }
+  if (value.logoDriveFileId !== undefined && typeof value.logoDriveFileId !== 'string') {
+    throw new Error('Business settings contain an invalid logo Drive file ID');
+  }
   const optionalString = (key: 'phone' | 'email' | 'address') => {
     const item = value[key];
     if (item !== undefined && typeof item !== 'string') throw new Error(`Business settings contain an invalid ${key}`);
@@ -44,6 +52,8 @@ const parseSettings = (value: Record<string, unknown>): BusinessSettings => {
     address: optionalString('address'),
     defaultVatRateBasisPoints: typeof vat === 'number' ? vat : undefined,
     defaultCalendarView: 'month',
+    calendarSyncEnabled: value.calendarSyncEnabled === true,
+    logoDriveFileId: typeof value.logoDriveFileId === 'string' ? value.logoDriveFileId : undefined,
     updatedAt: value.updatedAt instanceof Timestamp ? value.updatedAt.toDate() : undefined,
   };
 };
@@ -51,7 +61,7 @@ const parseSettings = (value: Record<string, unknown>): BusinessSettings => {
 export const listenBusinessSettings = (next: (settings: BusinessSettings) => void, fail: (error: Error) => void) =>
   onSnapshot(settingsRef, (snapshot) => {
     if (!snapshot.exists()) {
-      next({ name: '', defaultCalendarView: 'month' });
+      next({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
       return;
     }
     try {
@@ -77,6 +87,8 @@ export const saveBusinessSettings = async (input: BusinessSettingsInput) => {
     address: input.address?.trim() || deleteField(),
     defaultVatRateBasisPoints: vat === undefined ? deleteField() : vat,
     defaultCalendarView: input.defaultCalendarView,
+    calendarSyncEnabled: input.calendarSyncEnabled === true,
+    logoDriveFileId: input.logoDriveFileId || deleteField(),
     currency: 'ILS',
     locale: 'he-IL',
     timeZone: 'Asia/Jerusalem',

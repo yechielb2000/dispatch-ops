@@ -9,8 +9,22 @@ import { useSession } from '../src/features/auth/useSession';
 import { Customer, CustomerInput, CustomerTrip, createCustomer, listenCustomers, listenCustomerTrips, setCustomerActive, updateCustomer } from '../src/features/customers/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
+import { FormInput } from '../src/ui/FormInput';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useForm } from 'react-hook-form';
 
 type CustomerFilter = 'active' | 'inactive';
+
+const customerSchema = z.object({
+  name: z.string().trim().min(1, 'יש להזין שם לקוח'),
+  phone: z.string(),
+  email: z.string().trim().email('יש להזין כתובת אימייל תקינה').or(z.literal('')),
+  address: z.string(),
+  notes: z.string(),
+});
+type CustomerFormValues = z.infer<typeof customerSchema>;
+const emptyCustomer: CustomerFormValues = { name: '', phone: '', email: '', address: '', notes: '' };
 
 const customerStatusLabel = (status: string) => ({
   planned: 'מתוכננת',
@@ -30,11 +44,10 @@ export default function CustomersScreen() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editingCustomerId, setEditingCustomerId] = useState<string | null>(null);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [address, setAddress] = useState('');
-  const [notes, setNotes] = useState('');
+  const { control, handleSubmit, reset } = useForm<CustomerFormValues>({
+    resolver: zodResolver(customerSchema),
+    defaultValues: emptyCustomer,
+  });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -63,11 +76,7 @@ export default function CustomersScreen() {
   }, [loading, router, user]);
 
   const resetForm = () => {
-    setName('');
-    setPhone('');
-    setEmail('');
-    setAddress('');
-    setNotes('');
+    reset(emptyCustomer);
     setEditingCustomerId(null);
   };
 
@@ -78,23 +87,21 @@ export default function CustomersScreen() {
   };
 
   const openEditCustomer = (customer: Customer) => {
-    setName(customer.name);
-    setPhone(customer.phone ?? '');
-    setEmail(customer.email ?? '');
-    setAddress(customer.address ?? '');
-    setNotes(customer.notes ?? '');
+    reset({
+      name: customer.name,
+      phone: customer.phone ?? '',
+      email: customer.email ?? '',
+      address: customer.address ?? '',
+      notes: customer.notes ?? '',
+    });
     setEditingCustomerId(customer.id);
     setSelectedCustomerId(null);
     setError('');
     setFormOpen(true);
   };
 
-  const saveCustomer = async () => {
-    if (!name.trim()) {
-      setError('יש להזין שם לקוח');
-      return;
-    }
-    const input: CustomerInput = { name, phone, email, address, notes };
+  const saveCustomer = async (values: CustomerFormValues) => {
+    const input: CustomerInput = values;
     setSaving(true);
     setError('');
     try {
@@ -168,14 +175,14 @@ export default function CustomersScreen() {
                 <H2>{editingCustomerId ? 'עריכת לקוח' : 'לקוח חדש'}</H2>
                 <Button chromeless onPress={() => setFormOpen(false)}>סגירה</Button>
               </XStack>
-              <RtlInput value={name} onChangeText={setName} placeholder="שם הלקוח" />
-              <RtlInput value={phone} onChangeText={setPhone} placeholder="טלפון" keyboardType="phone-pad" />
-              <RtlInput value={email} onChangeText={setEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
-              <RtlInput value={address} onChangeText={setAddress} placeholder="כתובת" />
-              <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות" />
+              <FormInput control={control} name="name" placeholder="שם הלקוח" />
+              <FormInput control={control} name="phone" placeholder="טלפון" keyboardType="phone-pad" />
+              <FormInput control={control} name="email" placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
+              <FormInput control={control} name="address" placeholder="כתובת" />
+              <FormInput control={control} name="notes" placeholder="הערות" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
-                <Button theme="blue" onPress={saveCustomer} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button>
+                <Button theme="blue" onPress={handleSubmit(saveCustomer)} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button>
                 <Button onPress={() => setFormOpen(false)}>ביטול</Button>
               </XStack>
             </Card>

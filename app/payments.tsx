@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
 import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
@@ -13,7 +12,11 @@ import type { Payment, PaymentDirection, PaymentMethod } from '../src/features/p
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
-import { tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
+import { formatIlsAgorot as ils, tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
+import { FormInput } from '../src/ui/FormInput';
+import { useForm, useController } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 const israelMonth = (date: Date) => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: 'numeric' }).formatToParts(date);
@@ -33,7 +36,6 @@ const monthRange = (year: number, month: number) => ({
 const monthLabel = (year: number, month: number) => new Date(Date.UTC(year, month, 1))
   .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', month: 'long', year: 'numeric' });
 
-const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const methodLabels: Record<PaymentMethod, string> = {
   BANK_TRANSFER: 'העברה בנקאית',
   CHECK: 'צ׳ק',
@@ -41,6 +43,26 @@ const methodLabels: Record<PaymentMethod, string> = {
   OTHER: 'אחר',
 };
 const paymentMethods: PaymentMethod[] = ['BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER'];
+const paymentSchema = z.object({
+  direction: z.enum(['RECEIVABLE', 'PAYABLE']),
+  amount: z.string().refine((value) => {
+    const amount = Number(value);
+    return /^\d+(?:\.\d{1,2})?$/.test(value) && Number.isSafeInteger(Math.round(amount * 100)) && amount > 0;
+  }, 'יש להזין סכום חיובי עד שתי ספרות אחרי הנקודה'),
+  method: z.enum(['BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER']),
+  paymentDate: z.string().refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Boolean(parseJerusalemDateTime(value, '12:00')), 'יש להזין תאריך תקין בפורמט YYYY-MM-DD'),
+  referenceNumber: z.string(),
+  notes: z.string(),
+});
+type PaymentFormValues = z.infer<typeof paymentSchema>;
+const emptyPayment: PaymentFormValues = {
+  direction: 'RECEIVABLE',
+  amount: '',
+  method: 'BANK_TRANSFER',
+  paymentDate: '',
+  referenceNumber: '',
+  notes: '',
+};
 
 const customerPaid = (trip: Trip) => typeof trip.customerPaidAgorot === 'number' && Number.isSafeInteger(trip.customerPaidAgorot)
   ? trip.customerPaidAgorot
@@ -60,12 +82,14 @@ export default function PaymentsScreen() {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [paymentId, setPaymentId] = useState('');
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [direction, setDirection] = useState<PaymentDirection>('RECEIVABLE');
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('BANK_TRANSFER');
-  const [paymentDate, setPaymentDate] = useState(todayInIsrael);
-  const [referenceNumber, setReferenceNumber] = useState('');
-  const [notes, setNotes] = useState('');
+  const { control, handleSubmit, reset, setValue } = useForm<PaymentFormValues>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: emptyPayment,
+  });
+  const directionField = useController({ control, name: 'direction' }).field;
+  const methodField = useController({ control, name: 'method' }).field;
+  const direction = directionField.value;
+  const method = methodField.value;
   const [overpaymentConfirmation, setOverpaymentConfirmation] = useState(false);
   const [overpaymentRemaining, setOverpaymentRemaining] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -107,14 +131,16 @@ export default function PaymentsScreen() {
   const openPaymentForm = (trip: Trip, paymentDirection: PaymentDirection) => {
     setSelectedTrip(trip);
     setPaymentId(createPaymentId());
-    setDirection(paymentDirection);
     const paid = paymentDirection === 'RECEIVABLE' ? customerPaid(trip) : driverPaid(trip);
     const total = paymentDirection === 'RECEIVABLE' ? tripReceivableAgorot(trip) : trip.driverCostAgorot;
-    setAmount((outstanding(total, paid) / 100).toFixed(2));
-    setMethod('BANK_TRANSFER');
-    setPaymentDate(todayInIsrael());
-    setReferenceNumber('');
-    setNotes('');
+    reset({
+      direction: paymentDirection,
+      amount: (outstanding(total, paid) / 100).toFixed(2),
+      method: 'BANK_TRANSFER',
+      paymentDate: todayInIsrael(),
+      referenceNumber: '',
+      notes: '',
+    });
     setOverpaymentConfirmation(false);
     setOverpaymentRemaining(null);
     setError('');
@@ -157,27 +183,23 @@ export default function PaymentsScreen() {
     }
   };
 
-  const submitPayment = async (approvedOverpaymentAgorot = 0) => {
+  const submitPayment = async (values: PaymentFormValues, approvedOverpaymentAgorot = 0) => {
     if (!selectedTrip) return;
-    const paymentDateValue = parseJerusalemDateTime(paymentDate, '12:00');
-    const amountAgorot = Math.round(Number(amount) * 100);
-    if (!paymentDateValue || !Number.isSafeInteger(amountAgorot) || amountAgorot <= 0) {
-      setError('יש להזין סכום חיובי ותאריך תקין');
-      return;
-    }
-
+    const paymentDateValue = parseJerusalemDateTime(values.paymentDate, '12:00');
+    const amountAgorot = Math.round(Number(values.amount) * 100);
+    if (!paymentDateValue) return;
     setSavingTripId(selectedTrip.id);
     setError('');
     try {
       const result = await createTripPayment({
         paymentId,
         tripId: selectedTrip.id,
-        direction,
+        direction: values.direction,
         amountAgorot,
-        method,
+        method: values.method,
         paymentDate: paymentDateValue,
-        referenceNumber,
-        notes,
+        referenceNumber: values.referenceNumber,
+        notes: values.notes,
       }, approvedOverpaymentAgorot);
       setTrips((current) => current.map((trip) => trip.id === selectedTrip.id ? {
         ...trip,
@@ -269,25 +291,25 @@ export default function PaymentsScreen() {
                 <Paragraph>חיוב לפני מע״מ: {ils(selectedTrip.customerPriceAgorot)} · מע״מ: {ils(tripVatAgorot(selectedTrip))} · לתשלום כולל: {ils(tripReceivableAgorot(selectedTrip))}</Paragraph>
                 <Paragraph>כיוון התשלום</Paragraph>
                 <XStack gap="$2">
-                  <Button theme={direction === 'RECEIVABLE' ? 'blue' : 'alt1'} onPress={() => { setDirection('RECEIVABLE'); setAmount((outstanding(tripReceivableAgorot(selectedTrip), customerPaid(selectedTrip)) / 100).toFixed(2)); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תקבול מלקוח</Button>
+                  <Button theme={direction === 'RECEIVABLE' ? 'blue' : 'alt1'} onPress={() => { directionField.onChange('RECEIVABLE'); setValue('amount', (outstanding(tripReceivableAgorot(selectedTrip), customerPaid(selectedTrip)) / 100).toFixed(2), { shouldDirty: true }); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תקבול מלקוח</Button>
                   {selectedTrip.driverId && selectedTrip.driverCostAgorot > 0
-                    ? <Button theme={direction === 'PAYABLE' ? 'blue' : 'alt1'} onPress={() => { setDirection('PAYABLE'); setAmount((outstanding(selectedTrip.driverCostAgorot, driverPaid(selectedTrip)) / 100).toFixed(2)); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תשלום לנהג</Button>
+                    ? <Button theme={direction === 'PAYABLE' ? 'blue' : 'alt1'} onPress={() => { directionField.onChange('PAYABLE'); setValue('amount', (outstanding(selectedTrip.driverCostAgorot, driverPaid(selectedTrip)) / 100).toFixed(2), { shouldDirty: true }); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תשלום לנהג</Button>
                     : null}
                 </XStack>
                 <Paragraph>סכום (₪)</Paragraph>
-                <RtlInput value={amount} onChangeText={(value) => { setAmount(value); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }} keyboardType="decimal-pad" placeholder="0.00" />
+                <FormInput control={control} name="amount" onValueChange={() => { setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }} keyboardType="decimal-pad" placeholder="0.00" />
                 <Paragraph>אמצעי תשלום</Paragraph>
                 <XStack flexWrap="wrap" gap="$2">{paymentMethods.map((value) =>
-                  <Button key={value} size="$2" theme={method === value ? 'blue' : 'alt1'} onPress={() => setMethod(value)}>{methodLabels[value]}</Button>,
+                  <Button key={value} size="$2" theme={method === value ? 'blue' : 'alt1'} onPress={() => methodField.onChange(value)}>{methodLabels[value]}</Button>,
                 )}</XStack>
                 <Paragraph>תאריך תשלום</Paragraph>
-                <RtlInput value={paymentDate} onChangeText={setPaymentDate} placeholder="YYYY-MM-DD" />
-                <RtlInput value={referenceNumber} onChangeText={setReferenceNumber} placeholder="אסמכתה (לא חובה)" />
-                <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
+                <FormInput control={control} name="paymentDate" placeholder="YYYY-MM-DD" />
+                <FormInput control={control} name="referenceNumber" placeholder="אסמכתה (לא חובה)" />
+                <FormInput control={control} name="notes" placeholder="הערות (לא חובה)" />
                 {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
                 {overpaymentConfirmation && overpaymentRemaining !== null
-                  ? <Button theme="blue" onPress={() => submitPayment(Math.max(0, Math.round(Number(amount) * 100) - overpaymentRemaining))} disabled={savingTripId === selectedTrip.id}>אישור ושמירת התשלום</Button>
-                  : <Button theme="blue" onPress={() => submitPayment(0)} disabled={savingTripId === selectedTrip.id}>{savingTripId === selectedTrip.id ? 'שומר…' : 'שמירת תשלום'}</Button>}
+                  ? <Button theme="blue" onPress={handleSubmit((values) => submitPayment(values, Math.max(0, Math.round(Number(values.amount) * 100) - overpaymentRemaining)))} disabled={savingTripId === selectedTrip.id}>אישור ושמירת התשלום</Button>
+                  : <Button theme="blue" onPress={handleSubmit((values) => submitPayment(values, 0))} disabled={savingTripId === selectedTrip.id}>{savingTripId === selectedTrip.id ? 'שומר…' : 'שמירת תשלום'}</Button>}
                 <H2>היסטוריית תשלומים</H2>
                 {payments.length === 0
                   ? <Paragraph color="$gray10">אין תשלומים רשומים לנסיעה</Paragraph>

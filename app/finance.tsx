@@ -15,7 +15,7 @@ import type { Driver } from '../src/features/fleet/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
-import { tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
+import { formatIlsAgorot as ils, tripReceivableAgorot, tripVatAgorot } from '../src/features/finance/money';
 import { listenPaymentsBetween } from '../src/features/payments/repository';
 import type { Payment, PaymentMethod } from '../src/features/payments/repository';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
@@ -40,7 +40,6 @@ const paymentMethodLabels: Record<PaymentMethod, string> = {
   CASH: 'מזומן',
   OTHER: 'אחר',
 };
-const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const israelDateKey = (date: Date) => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const part = (type: 'year' | 'month' | 'day') => parts.find((value) => value.type === type)?.value ?? '';

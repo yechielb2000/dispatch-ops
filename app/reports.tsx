@@ -22,6 +22,9 @@ import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
 import { DataTable } from '../src/ui/DataTable';
+import { DRIVE_FILE_SCOPE, requestGoogleAccessToken } from '../src/features/integrations/googleAuthorization';
+import { getDriveImageDataUrl } from '../src/features/integrations/googleDrive';
+import { formatIlsAgorot as ils } from '../src/features/finance/money';
 
 type ExecutionFilter = 'all' | 'manual' | 'recurring';
 type StatusFilter = TripStatus | 'all';
@@ -43,7 +46,6 @@ const addDays = (date: string, days: number) => {
   return value.toISOString().slice(0, 10);
 };
 const defaultStart = () => `${todayIsrael().slice(0, 7)}-01`;
-const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatReportCell = (value: unknown, column: ReportColumn) => column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '');
 
 export default function ReportsScreen() {
@@ -52,7 +54,7 @@ export default function ReportsScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [settings, setSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month' });
+  const [settings, setSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
   const [trips, setTrips] = useState<Trip[]>([]);
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(todayIsrael);
@@ -66,8 +68,6 @@ export default function ReportsScreen() {
   const [loadingData, setLoadingData] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
-  const [sortKey, setSortKey] = useState('');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const { width } = useWindowDimensions();
 
   const range = useMemo(() => {
@@ -130,27 +130,6 @@ export default function ReportsScreen() {
     () => report.columns.map((column) => ({ ...column, label: column.label.replace(' (אגורות)', '') })),
     [report.columns],
   );
-  const sortedRows = useMemo(() => {
-    if (!sortKey) return report.rows;
-    return [...report.rows].sort((left, right) => {
-      const a = left[sortKey];
-      const b = right[sortKey];
-      const comparison = typeof a === 'number' && typeof b === 'number'
-        ? a - b
-        : String(a ?? '').localeCompare(String(b ?? ''), 'he');
-      return sortDirection === 'asc' ? comparison : -comparison;
-    });
-  }, [report.rows, sortDirection, sortKey]);
-
-  const toggleSort = (key: string) => {
-    if (sortKey === key) {
-      setSortDirection((current) => current === 'asc' ? 'desc' : 'asc');
-      return;
-    }
-    setSortKey(key);
-    setSortDirection('asc');
-  };
-
   const applyFilters = () => {
     const start = parseJerusalemDateTime(startDate, '00:00');
     const end = parseJerusalemDateTime(endDate, '00:00');
@@ -169,7 +148,12 @@ export default function ReportsScreen() {
       const title = reportTypeLabels[reportType];
       if (format === 'csv') await exportCsv(title, report.columns, report.rows);
       else if (format === 'xlsx') await exportXlsx(title, settings.name, periodLabel, report.columns, report.rows);
-      else await exportPdf(title, settings.name, periodLabel, report.columns, report.rows);
+      else {
+        const logoDataUrl = settings.logoDriveFileId
+          ? await getDriveImageDataUrl(await requestGoogleAccessToken(DRIVE_FILE_SCOPE), settings.logoDriveFileId)
+          : undefined;
+        await exportPdf(title, settings.name, periodLabel, report.columns, report.rows, logoDataUrl);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'יצוא הדוח נכשל');
     } finally {
@@ -228,17 +212,14 @@ export default function ReportsScreen() {
             {error ? <Paragraph color="$red10" textAlign="right">{error}</Paragraph> : null}
             {loadingData ? <Paragraph textAlign="right">טוען נתונים…</Paragraph> : null}
             <Paragraph color="$gray10" textAlign="right">{report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות</Paragraph>
-            {sortedRows.length === 0
+            {report.rows.length === 0
               ? <Paragraph color="$gray10" textAlign="right">אין נתונים מתאימים לתקופה ולמסננים שנבחרו</Paragraph>
               : (
                 <DataTable
                   columns={tableColumns}
-                  rows={sortedRows}
+                  rows={report.rows}
                   formatCell={formatReportCell}
                   getRowKey={(row, index) => `${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`}
-                  sortKey={sortKey}
-                  sortDirection={sortDirection}
-                  onSort={toggleSort}
                 />
               )}
           </Card>

@@ -18,6 +18,10 @@ import { firebaseConfigured } from '../src/lib/firebase';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { PageHeader } from '../src/ui/PageHeader';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
+import { formatIlsAgorot as ils } from '../src/features/finance/money';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 
 type StatusFilter = TripStatus | 'all';
 const statusLabels: Record<TripStatus, string> = {
@@ -57,7 +61,13 @@ const addDays = (date: string, days: number) => {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
-const ils = (agorot: number) => `₪${(agorot / 100).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const duplicateSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך תקין לשכפול').refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  }, 'יש לבחור תאריך תקין לשכפול'),
+});
+type DuplicateValues = z.infer<typeof duplicateSchema>;
 
 export default function TripsScreen() {
   const router = useRouter();
@@ -78,7 +88,13 @@ export default function TripsScreen() {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [activity, setActivity] = useState<TripActivity[]>([]);
   const [duplicateTarget, setDuplicateTarget] = useState<Trip | null>(null);
-  const [duplicateDate, setDuplicateDate] = useState('');
+  const duplicateForm = useForm<DuplicateValues>({
+    resolver: zodResolver(duplicateSchema),
+    defaultValues: { date: '' },
+  });
+  const { handleSubmit: handleDuplicateSubmit, reset: resetDuplicateForm, setValue: setDuplicateValue, watch: watchDuplicate } = duplicateForm;
+  const duplicateDate = watchDuplicate('date');
+  const setDuplicateDate = (value: string) => setDuplicateValue('date', value, { shouldDirty: true });
   const [conflicts, setConflicts] = useState<TripAssignmentConflict[]>([]);
   const [conflictNotice, setConflictNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -145,13 +161,13 @@ export default function TripsScreen() {
 
   const beginDuplicate = (trip: Trip) => {
     setDuplicateTarget(trip);
-    setDuplicateDate(addDays(israelDateKey(trip.startAt), 1));
+    resetDuplicateForm({ date: addDays(israelDateKey(trip.startAt), 1) });
     setConflicts([]);
     setConflictNotice('');
     setError('');
   };
 
-  const saveDuplicate = async (allowConflicts = false) => {
+  const persistDuplicate = async (values: DuplicateValues, allowConflicts = false) => {
     if (!duplicateTarget) return;
     const startTime = duplicateTarget.startAt.toLocaleTimeString('en-GB', {
       timeZone: 'Asia/Jerusalem',
@@ -159,7 +175,7 @@ export default function TripsScreen() {
       minute: '2-digit',
       hour12: false,
     });
-    const startAt = parseJerusalemDateTime(duplicateDate, startTime);
+    const startAt = parseJerusalemDateTime(values.date, startTime);
     if (!startAt) {
       setError('יש לבחור תאריך תקין לשכפול');
       return;
@@ -205,6 +221,10 @@ export default function TripsScreen() {
       setSaving(false);
     }
   };
+  const saveDuplicate = (allowConflicts = false) => handleDuplicateSubmit(
+    (values) => persistDuplicate(values, allowConflicts),
+    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבחור תאריך תקין לשכפול'),
+  )();
 
   const activityText = (item: TripActivity) => {
     if (item.action === 'status_changed' && item.fromStatus && item.toStatus) {
