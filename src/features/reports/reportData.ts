@@ -1,6 +1,7 @@
 import { tripReceivableAgorot, tripVatAgorot } from '../finance/money';
 import type { Trip } from '../calendar/trip';
 import type { Driver, Vehicle } from '../fleet/repository';
+import type { Customer } from '../customers/repository';
 
 export type ReportType = 'trips' | 'revenue' | 'expenses' | 'debts' | 'vehicles' | 'drivers' | 'vehicleUsage' | 'profitability';
 export type ReportCell = string | number;
@@ -61,9 +62,11 @@ export const buildReport = (
   trips: Trip[],
   drivers: Driver[],
   vehicles: Vehicle[],
+  customers: Customer[] = [],
 ): { columns: ReportColumn[]; rows: ReportRow[] } => {
   const driverNames = new Map(drivers.map((item) => [item.id, item.fullName]));
   const vehicleNames = new Map(vehicles.map((item) => [item.id, `${item.name} (${item.registrationNumber})`]));
+  const customerNames = new Map(customers.map((item) => [item.id, item.name]));
   if (type === 'vehicles' || type === 'vehicleUsage') {
     const groups = new Map<string, { name: string; count: number; minutes: number; revenue: number; expense: number }>();
     for (const trip of trips) {
@@ -134,7 +137,7 @@ export const buildReport = (
   const rows: ReportRow[] = selected.map((trip) => ({
     date: dateLabel(trip.startAt),
     title: trip.title,
-    customer: trip.customerName,
+    customer: customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע',
     driver: trip.driverId ? driverNames.get(trip.driverId) ?? 'נהג לא ידוע' : '',
     vehicle: trip.vehicleId ? vehicleNames.get(trip.vehicleId) ?? 'רכב לא ידוע' : '',
     origin: trip.origin ?? '',

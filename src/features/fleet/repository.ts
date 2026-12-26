@@ -73,6 +73,39 @@ const driverStatuses: DriverStatus[] = ['ACTIVE', 'INACTIVE'];
 
 const optionalText = (value: string | undefined) => value?.trim() || '';
 
+const validateId = (id: string, label: string) => {
+  if (!id.trim() || id.includes('/')) throw new Error(`${label} ID is invalid`);
+};
+
+const validateDateOnly = (value: string | undefined, label: string) => {
+  if (!value?.trim()) return;
+  const date = value.trim();
+  const timestamp = Date.parse(`${date}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) {
+    throw new Error(`${label} must use a valid YYYY-MM-DD date`);
+  }
+};
+
+const validateVehicle = (input: VehicleInput) => {
+  if (!input.name.trim() || !input.registrationNumber.trim()) throw new Error('Vehicle name and registration number are required');
+  if (!vehicleStatuses.includes(input.status)) throw new Error('Vehicle status is invalid');
+  if (input.year !== undefined && (!Number.isSafeInteger(input.year) || input.year < 1900 || input.year > 2200)) {
+    throw new Error('Vehicle year is invalid');
+  }
+  if (input.seatCount !== undefined && (!Number.isSafeInteger(input.seatCount) || input.seatCount < 1)) {
+    throw new Error('Vehicle seat count must be a positive integer');
+  }
+  validateDateOnly(input.testExpiryDate, 'Vehicle test expiry date');
+  validateDateOnly(input.insuranceExpiryDate, 'Vehicle insurance expiry date');
+};
+
+const validateDriver = (input: DriverInput) => {
+  if (!input.fullName.trim()) throw new Error('Driver name is required');
+  if (!driverStatuses.includes(input.status)) throw new Error('Driver status is invalid');
+  validateDateOnly(input.licenseExpiryDate, 'Driver license expiry date');
+  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error('Driver email is invalid');
+};
+
 const vehicleFields = (input: VehicleInput) => ({
   name: input.name.trim(),
   registrationNumber: input.registrationNumber.trim(),
@@ -144,12 +177,15 @@ export const listenDrivers = (next: (items: Driver[]) => void, fail: (error: Err
   );
 
 export const createVehicle = async (input: VehicleInput) => {
+  validateVehicle(input);
   if (input.status === 'IN_USE') throw new Error('Vehicle can only be marked in use through handover');
   const now = Timestamp.now();
   return addDoc(collection(db, 'vehicles'), { ...vehicleFields(input), attachments: [], createdAt: now, updatedAt: now });
 };
 
 export const updateVehicle = async (id: string, input: VehicleInput) => {
+  validateId(id, 'Vehicle');
+  validateVehicle(input);
   const vehicleRef = doc(db, 'vehicles', id);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(vehicleRef);
@@ -164,11 +200,14 @@ export const updateVehicle = async (id: string, input: VehicleInput) => {
 };
 
 export const createDriver = async (input: DriverInput) => {
+  validateDriver(input);
   const now = Timestamp.now();
   return addDoc(collection(db, 'drivers'), { ...driverFields(input), createdAt: now, updatedAt: now });
 };
 
 export const updateDriver = async (id: string, input: DriverInput) => {
+  validateId(id, 'Driver');
+  validateDriver(input);
   const driverRef = doc(db, 'drivers', id);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(driverRef);
@@ -212,6 +251,8 @@ export const listenVehicleAssignments = (next: (items: VehicleAssignment[]) => v
   }, fail);
 
 export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
+  validateId(input.vehicleId, 'Vehicle');
+  validateId(input.driverId, 'Driver');
   if (!Number.isFinite(input.startAt.getTime())) throw new Error('Invalid handover time');
   if (input.startMileage !== undefined && (!Number.isInteger(input.startMileage) || input.startMileage < 0)) {
     throw new Error('Start mileage must be a non-negative integer');
@@ -254,6 +295,7 @@ export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
 };
 
 export const closeVehicleAssignment = async (id: string, input: VehicleAssignmentReturn) => {
+  validateId(id, 'Vehicle assignment');
   if (!Number.isFinite(input.endAt.getTime())) throw new Error('Invalid return time');
   if (!input.endCondition.trim()) throw new Error('Return condition is required');
   if (input.endMileage !== undefined && (!Number.isInteger(input.endMileage) || input.endMileage < 0)) {

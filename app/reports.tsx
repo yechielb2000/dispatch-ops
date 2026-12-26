@@ -116,7 +116,7 @@ export default function ReportsScreen() {
     const driverName = drivers.find((item) => item.id === trip.driverId)?.fullName ?? '';
     const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
     const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
-    const customerName = customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName;
+    const customerName = customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName ?? '';
     const executionMatches = executionFilter === 'all' || (executionFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId);
     return includes(customerName, customerFilter) &&
       includes(driverName, driverFilter) &&
@@ -124,7 +124,7 @@ export default function ReportsScreen() {
       (statusFilter === 'all' || trip.status === statusFilter) &&
       executionMatches;
   }), [trips, drivers, vehicles, customers, customerFilter, driverFilter, vehicleFilter, statusFilter, executionFilter]);
-  const report = useMemo(() => buildReport(reportType, filteredTrips, drivers, vehicles), [drivers, filteredTrips, reportType, vehicles]);
+  const report = useMemo(() => buildReport(reportType, filteredTrips, drivers, vehicles, customers), [customers, drivers, filteredTrips, reportType, vehicles]);
   const periodLabel = `${appliedRange.start} – ${appliedRange.end}`;
   const tableColumns = useMemo(
     () => report.columns.map((column) => ({ ...column, label: column.label.replace(' (אגורות)', '') })),

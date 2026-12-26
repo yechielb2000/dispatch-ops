@@ -92,7 +92,7 @@ const aggregateReceivables = (trips: Trip[]): CustomerBalance[] => {
     if (trip.status === 'cancelled') continue;
     const current = groups.get(trip.customerId) ?? {
       id: trip.customerId,
-      name: trip.customerName,
+      name: trip.customerName ?? 'לקוח לא ידוע',
       charges: 0,
       received: 0,
       balance: 0,
@@ -243,7 +243,7 @@ export default function FinanceScreen() {
   const filteredTrips = activeTrips.filter((trip) => {
     const name = customerFilter.trim().toLocaleLowerCase('he-IL');
     const matchesName = !name ||
-      trip.customerName.toLocaleLowerCase('he-IL').includes(name) ||
+      (customers.find((customer) => customer.id === trip.customerId)?.name ?? trip.customerName ?? '').toLocaleLowerCase('he-IL').includes(name) ||
       (trip.driverId ? (driverNames.get(trip.driverId) ?? '').toLocaleLowerCase('he-IL').includes(name) : false);
     const customerOpen = openBalance(tripReceivableAgorot(trip), balancePaid(trip)) > 0;
     const driverOpen = trip.driverId ? openBalance(trip.driverCostAgorot, driverPaid(trip)) > 0 : false;
@@ -386,7 +386,7 @@ export default function FinanceScreen() {
                     <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
                       <YStack flex={1} minWidth={180}>
                         <Paragraph fontWeight="700">{trip.title}</Paragraph>
-                        <Paragraph color="$gray10">{trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {trip.customerName}</Paragraph>
+                        <Paragraph color="$gray10">{trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע'}</Paragraph>
                       </YStack>
                       <Paragraph>הכנסה {ils(trip.customerPriceAgorot)} · מע״מ {ils(tripVatAgorot(trip))} · כולל {ils(tripReceivableAgorot(trip))} · התקבל {ils(balancePaid(trip))} · יתרה {ils(customerOutstanding)}</Paragraph>
                     </XStack>

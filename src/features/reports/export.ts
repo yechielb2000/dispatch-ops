@@ -90,15 +90,21 @@ export const exportPdf = async (
     return `<td>${escapeHtml(displayValue)}</td>`;
   }).join('')}</tr>`).join('');
   const logo = logoDataUrl ? `<img class="logo" src="${escapeHtml(logoDataUrl)}" alt="business logo">` : '';
-  const html = `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><style>
-    body{font-family:Heebo,sans-serif;color:#495057;background:#F8F9FA;padding:24px}h1{font-size:22px;color:#343A40;margin:0 110px 4px 0}.logo{position:absolute;top:24px;right:24px;width:96px;height:72px;object-fit:contain;object-position:right center}
-    p{color:#6C757D;margin:4px 0 18px}table{width:100%;border-collapse:collapse;font-size:11px}
-    table{background:#DEE2E6}th,td{border:1px solid #CED4DA;padding:7px;text-align:right}th{background:#E9ECEF}
-    tr:nth-child(even){background:#F8F9FA}
-  </style><body>${logo}<h1>${escapeHtml(businessName || title)}</h1><p>${escapeHtml(title)} · ${escapeHtml(periodLabel)}</p>
+  const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+    @page{size:A4 landscape;margin:18mm 14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#343A40;background:#fff;margin:0;direction:rtl}
+    .report-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #DEE2E6}
+    .heading{flex:1;text-align:right}h1{font-size:22px;margin:0 0 6px;color:#212529}p{color:#6C757D;margin:0;font-size:12px}.logo{width:110px;height:76px;object-fit:contain;object-position:right center;flex:none;order:-1}
+    table{width:100%;border-collapse:collapse;font-size:11px;table-layout:auto}th,td{border:1px solid #CED4DA;padding:7px;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#E9ECEF;color:#212529}tr:nth-child(even){background:#F8F9FA}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+    @media screen{body{padding:24px;max-width:1200px;margin:auto}.report-header{margin-bottom:24px}}
+  </style></head><body><header class="report-header"><div class="heading"><h1>${escapeHtml(title)}</h1><p>${escapeHtml(businessName)}${businessName ? ' · ' : ''}${escapeHtml(periodLabel)}</p></div>${logo}</header>
     <table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   if (Platform.OS === 'web') {
-    await Print.printAsync({ html });
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) throw new Error('לא ניתן לפתוח חלון להדפסת הדוח');
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.addEventListener('load', () => printWindow.print(), { once: true });
     return;
   }
   const file = await Print.printToFileAsync({ html });

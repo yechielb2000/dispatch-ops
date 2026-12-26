@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import type { TripStatus } from '../calendar/trip';
 
 export interface Customer {
   id: string;
@@ -23,8 +24,10 @@ export interface CustomerTrip {
   id: string;
   title: string;
   startAt: Date;
-  status: string;
+  status: TripStatus;
 }
+
+const tripStatuses: TripStatus[] = ['planned', 'confirmed', 'in_progress', 'completed', 'cancelled'];
 
 const customerFields = (input: CustomerInput) => ({
   name: input.name.trim(),
@@ -60,19 +63,42 @@ export const listenCustomerTrips = (customerId: string, next: (items: CustomerTr
         fail(new Error(`Trip ${tripDoc.id} has no valid startAt timestamp`));
         return;
       }
-      trips.push({ id: tripDoc.id, title: String(data.title ?? ''), startAt: data.startAt.toDate(), status: String(data.status ?? 'planned') });
+      if (data.status !== undefined && (typeof data.status !== 'string' || !tripStatuses.includes(data.status as TripStatus))) {
+        fail(new Error(`Trip ${tripDoc.id} has an invalid status`));
+        return;
+      }
+      const status = (data.status as TripStatus | undefined) ?? 'planned';
+      trips.push({ id: tripDoc.id, title: String(data.title ?? 'נסיעה'), startAt: data.startAt.toDate(), status });
     }
     trips.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
     next(trips);
   }, fail);
 
 export const createCustomer = async (input: CustomerInput) => {
+  validateCustomer(input);
   const now = Timestamp.now();
   return addDoc(collection(db, 'customers'), { ...customerFields(input), isActive: true, createdAt: now, updatedAt: now });
 };
 
-export const updateCustomer = async (id: string, input: CustomerInput) =>
-  updateDoc(doc(db, 'customers', id), { ...customerFields(input), updatedAt: Timestamp.now() });
+export const updateCustomer = async (id: string, input: CustomerInput) => {
+  validateDocumentId(id, 'Customer');
+  validateCustomer(input);
+  await updateDoc(doc(db, 'customers', id), { ...customerFields(input), updatedAt: Timestamp.now() });
+};
 
-export const setCustomerActive = async (id: string, isActive: boolean) =>
-  updateDoc(doc(db, 'customers', id), { isActive, updatedAt: Timestamp.now() });
+export const setCustomerActive = async (id: string, isActive: boolean) => {
+  validateDocumentId(id, 'Customer');
+  if (typeof isActive !== 'boolean') throw new Error('Customer active state is invalid');
+  await updateDoc(doc(db, 'customers', id), { isActive, updatedAt: Timestamp.now() });
+};
+
+const validateDocumentId = (id: string, label: string) => {
+  if (!id.trim() || id.includes('/')) throw new Error(`${label} ID is invalid`);
+};
+
+const validateCustomer = (input: CustomerInput) => {
+  if (!input.name.trim()) throw new Error('Customer name is required');
+  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) {
+    throw new Error('Customer email is invalid');
+  }
+};

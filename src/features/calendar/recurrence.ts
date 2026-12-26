@@ -13,7 +13,8 @@ export interface RecurrenceRule {
 export interface TripSeriesTemplate {
   title: string;
   customerId: string;
-  customerName: string;
+  /** Optional display fallback for legacy series templates. */
+  customerName?: string;
   description?: string;
   origin?: string;
   destination?: string;

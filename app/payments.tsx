@@ -7,6 +7,8 @@ import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import { listenTrips } from '../src/features/calendar/repository';
 import type { Trip } from '../src/features/calendar/trip';
+import { listenCustomers } from '../src/features/customers/repository';
+import type { Customer } from '../src/features/customers/repository';
 import { createPaymentId, createTripPayment, listenTripPayments, PaymentExceedsBalanceError, PaymentIdempotencyConflictError, PaymentReversalError, reverseTripPayment } from '../src/features/payments/repository';
 import type { Payment, PaymentDirection, PaymentMethod } from '../src/features/payments/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
@@ -79,6 +81,7 @@ export default function PaymentsScreen() {
   const { user, loading } = useSession();
   const [month, setMonth] = useState(() => israelMonth(new Date()));
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [paymentId, setPaymentId] = useState('');
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -99,6 +102,10 @@ export default function PaymentsScreen() {
   const [notice, setNotice] = useState('');
 
   const range = useMemo(() => monthRange(month.year, month.month), [month.year, month.month]);
+  useEffect(() => {
+    if (!user) return;
+    return listenCustomers(setCustomers, (cause) => setError(cause.message));
+  }, [user]);
   useEffect(() => {
     setTrips([]);
     if (!user || !range.start || !range.end) return;
@@ -259,7 +266,7 @@ export default function PaymentsScreen() {
                   <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$3">
                     <YStack flex={1} minWidth={180}>
                       <Paragraph fontWeight="700">{trip.title}</Paragraph>
-                      <Paragraph color="$gray10">{trip.customerName} · {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })}</Paragraph>
+                      <Paragraph color="$gray10">{customers.find((customer) => customer.id === trip.customerId)?.name ?? trip.customerName ?? 'לקוח לא ידוע'} · {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })}</Paragraph>
                     </YStack>
                     <YStack alignItems="flex-end">
                       <Paragraph>לקוח: {ils(outstanding(tripReceivableAgorot(trip), customerPaid(trip)))} לתשלום</Paragraph>
@@ -287,7 +294,7 @@ export default function PaymentsScreen() {
                 <Button chromeless onPress={closePaymentForm}>סגירה</Button>
               </XStack>
               {selectedTrip ? <>
-                <Paragraph fontWeight="700">{selectedTrip.title} · {selectedTrip.customerName}</Paragraph>
+                <Paragraph fontWeight="700">{selectedTrip.title} · {customers.find((customer) => customer.id === selectedTrip.customerId)?.name ?? selectedTrip.customerName ?? 'לקוח לא ידוע'}</Paragraph>
                 <Paragraph>חיוב לפני מע״מ: {ils(selectedTrip.customerPriceAgorot)} · מע״מ: {ils(tripVatAgorot(selectedTrip))} · לתשלום כולל: {ils(tripReceivableAgorot(selectedTrip))}</Paragraph>
                 <Paragraph>כיוון התשלום</Paragraph>
                 <XStack gap="$2">

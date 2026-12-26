@@ -40,7 +40,6 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
   if (
     typeof template.title !== 'string' ||
     typeof template.customerId !== 'string' ||
-    typeof template.customerName !== 'string' ||
     typeof template.customerPriceAgorot !== 'number' ||
     !Number.isSafeInteger(template.customerPriceAgorot) ||
     template.customerPriceAgorot < 0 ||
@@ -73,7 +72,7 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
     template: {
       title: template.title,
       customerId: template.customerId,
-      customerName: template.customerName,
+      ...(typeof template.customerName === 'string' ? { customerName: template.customerName } : {}),
       description: optionalString('description'),
       origin: optionalString('origin'),
       destination: optionalString('destination'),
@@ -91,7 +90,10 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
 };
 
 const validateSeriesInput = (input: CreateTripSeriesInput) => {
-  if (!input.template.customerId || !input.template.customerName.trim() || !input.template.title.trim()) throw new Error('Trip series needs a customer and title');
+  if (!input.template.customerId || !input.template.title.trim()) throw new Error('Trip series needs a customer and title');
+  if (input.template.customerId.includes('/') || input.template.driverId?.includes('/') || input.template.vehicleId?.includes('/')) {
+    throw new Error('Trip series contains an invalid linked record ID');
+  }
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime)) throw new Error('Trip series has an invalid local start time');
   if (!Number.isSafeInteger(input.durationMinutes) || input.durationMinutes < 1 || input.durationMinutes > 1440) {
     throw new Error('Trip duration must be between 1 and 1440 minutes');
@@ -122,7 +124,6 @@ const comparableSeriesInput = (input: CreateTripSeriesInput) => ({
   template: {
     title: input.template.title.trim(),
     customerId: input.template.customerId,
-    customerName: input.template.customerName.trim(),
     ...(input.template.description?.trim() ? { description: input.template.description.trim() } : {}),
     ...(input.template.origin?.trim() ? { origin: input.template.origin.trim() } : {}),
     ...(input.template.destination?.trim() ? { destination: input.template.destination.trim() } : {}),
@@ -139,6 +140,7 @@ const comparableSeriesInput = (input: CreateTripSeriesInput) => ({
 export const createTripSeriesId = () => doc(collection(db, 'tripSeries')).id;
 
 export const createTripSeries = async (id: string, input: CreateTripSeriesInput) => {
+  if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
   validateSeriesInput(input);
   const now = Timestamp.now();
   const reference = doc(db, 'tripSeries', id);
@@ -186,13 +188,27 @@ export const listenTripSeries = (next: (items: TripSeries[]) => void, fail: (err
     next(items);
   }, fail);
 
-export const setTripSeriesActive = async (id: string, isActive: boolean) =>
-  updateDoc(doc(db, 'tripSeries', id), { isActive, updatedAt: Timestamp.now() });
+export const setTripSeriesActive = async (id: string, isActive: boolean) => {
+  if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
+  if (typeof isActive !== 'boolean') throw new Error('Trip series active state is invalid');
+  await updateDoc(doc(db, 'tripSeries', id), { isActive, updatedAt: Timestamp.now() });
+};
 
 export const updateTripSeriesTemplate = async (
   id: string,
   input: { template: TripSeriesTemplate; localStartTime: string; durationMinutes: number; startDate?: string },
 ) => {
+  if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
+  if (!input.template.customerId.trim() || input.template.customerId.includes('/') || !input.template.title.trim()) {
+    throw new Error('Trip series needs a valid customer and title');
+  }
+  if (input.template.driverId?.includes('/') || input.template.vehicleId?.includes('/')) {
+    throw new Error('Trip series contains an invalid linked record ID');
+  }
+  if (
+    !Number.isSafeInteger(input.template.customerPriceAgorot) || input.template.customerPriceAgorot < 0 ||
+    !Number.isSafeInteger(input.template.driverCostAgorot) || input.template.driverCostAgorot < 0
+  ) throw new Error('Trip series amounts must be non-negative agorot');
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime)) throw new Error('Trip series has an invalid local start time');
   if (!isPositiveInteger(input.durationMinutes) || input.durationMinutes > 1440) throw new Error('Trip duration is invalid');
   if (
@@ -202,7 +218,6 @@ export const updateTripSeriesTemplate = async (
   const template = {
     title: input.template.title.trim(),
     customerId: input.template.customerId,
-    customerName: input.template.customerName.trim(),
     ...(input.template.description?.trim() ? { description: input.template.description.trim() } : {}),
     ...(input.template.origin?.trim() ? { origin: input.template.origin.trim() } : {}),
     ...(input.template.destination?.trim() ? { destination: input.template.destination.trim() } : {}),

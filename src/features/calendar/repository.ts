@@ -7,7 +7,6 @@ import type { Trip, TripStatus } from './trip';
 export interface NewTrip {
   title: string;
   customerId: string;
-  customerName: string;
   description?: string;
   origin?: string;
   destination?: string;
@@ -25,7 +24,6 @@ export interface NewTrip {
 const tripFields = (trip: NewTrip) => ({
   title: trip.title,
   customerId: trip.customerId,
-  customerName: trip.customerName,
   startAt: Timestamp.fromDate(trip.startAt),
   endAt: Timestamp.fromDate(trip.endAt),
   customerPriceAgorot: trip.customerPriceAgorot,
@@ -184,6 +182,10 @@ const existingTripResourceSpecs = (trip: TripScheduleSource) => scheduleSpecs({
 });
 
 const validateTrip = (trip: NewTrip) => {
+  if (!trip.customerId.trim() || trip.customerId.includes('/')) throw new Error('Trip must reference a valid customer ID');
+  for (const [label, id] of [['driver', trip.driverId], ['vehicle', trip.vehicleId]] as const) {
+    if (id !== undefined && (!id.trim() || id.includes('/'))) throw new Error(`Trip has an invalid ${label} ID`);
+  }
   if (!Number.isFinite(trip.startAt.getTime()) || !Number.isFinite(trip.endAt.getTime()) || trip.endAt <= trip.startAt) {
     throw new Error('Trip must have a valid start and end time');
   }
@@ -254,6 +256,18 @@ const saveTripTransaction = async (id: string, trip: NewTrip, options: SaveTripO
         throw new Error('Trip ID is already in use');
       }
     }
+
+    const customerRef = doc(db, 'customers', trip.customerId);
+    const driverRef = trip.driverId ? doc(db, 'drivers', trip.driverId) : undefined;
+    const vehicleRef = trip.vehicleId ? doc(db, 'vehicles', trip.vehicleId) : undefined;
+    const [customerSnapshot, driverSnapshot, vehicleSnapshot] = await Promise.all([
+      transaction.get(customerRef),
+      driverRef ? transaction.get(driverRef) : Promise.resolve(undefined),
+      vehicleRef ? transaction.get(vehicleRef) : Promise.resolve(undefined),
+    ]);
+    if (!customerSnapshot.exists()) throw new Error('Trip customer does not exist');
+    if (driverSnapshot && !driverSnapshot.exists()) throw new Error('Trip driver does not exist');
+    if (vehicleSnapshot && !vehicleSnapshot.exists()) throw new Error('Trip vehicle does not exist');
 
     const existingSource = existingData ? existingTripSource(existingData, id) : undefined;
     const oldSpecs = existingSource ? existingTripResourceSpecs(existingSource) : [];
@@ -332,6 +346,7 @@ const saveTripTransaction = async (id: string, trip: NewTrip, options: SaveTripO
       const driverPaidAgorot = getPaidAmount(existingData, 'driverPaidAgorot', existingDriverCost);
       transaction.update(tripRef, {
         ...fields,
+        customerName: deleteField(),
         description: trip.description ?? deleteField(),
         origin: trip.origin ?? deleteField(),
         destination: trip.destination ?? deleteField(),
@@ -346,7 +361,6 @@ const saveTripTransaction = async (id: string, trip: NewTrip, options: SaveTripO
       const comparableFields: Record<string, unknown> = {
         title: trip.title,
         customerId: trip.customerId,
-        customerName: trip.customerName,
         description: trip.description,
         origin: trip.origin,
         destination: trip.destination,
@@ -387,7 +401,6 @@ export const tripFromData = (id: string, data: Record<string, unknown>): Trip =>
   if (
     typeof data.title !== 'string' ||
     typeof data.customerId !== 'string' ||
-    typeof data.customerName !== 'string' ||
     !(data.startAt instanceof Timestamp) ||
     !(data.endAt instanceof Timestamp) ||
     !(data.createdAt instanceof Timestamp) ||
@@ -425,7 +438,7 @@ export const tripFromData = (id: string, data: Record<string, unknown>): Trip =>
     id,
     title: data.title,
     customerId: data.customerId,
-    customerName: data.customerName,
+    ...(typeof data.customerName === 'string' ? { customerName: data.customerName } : {}),
     description: optionalString('description'),
     origin: optionalString('origin'),
     destination: optionalString('destination'),

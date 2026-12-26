@@ -1,4 +1,6 @@
 import { getAllTrips, saveGoogleCalendarEventId } from './repository';
+import { listenCustomers } from '../customers/repository';
+import type { Customer } from '../customers/repository';
 
 const calendarEventsUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const eventIdAlphabet = '0123456789abcdefghijklmnopqrstuv';
@@ -66,6 +68,10 @@ const removeManagedEvent = async (accessToken: string, eventId: string) => {
 
 export async function syncTripsToGoogleCalendar(accessToken: string) {
   const trips = await getAllTrips();
+  const customers = await new Promise<Customer[]>((resolve, reject) => {
+    const unsubscribe = listenCustomers((items) => { unsubscribe(); resolve(items); }, (error) => { unsubscribe(); reject(error); });
+  });
+  const customerNames = new Map(customers.map((customer) => [customer.id, customer.name]));
   let synced = 0;
   for (const trip of trips) {
     const eventId = trip.googleCalendarEventId ?? encodeEventId(trip.id);
@@ -73,7 +79,7 @@ export async function syncTripsToGoogleCalendar(accessToken: string) {
       id: eventId,
       summary: `${trip.status === 'cancelled' ? '\u05d1\u05d5\u05d8\u05dc\u05d4: ' : ''}${trip.title}`,
       description: [
-        `\u05dc\u05e7\u05d5\u05d7: ${trip.customerName}`,
+        `\u05dc\u05e7\u05d5\u05d7: ${customerNames.get(trip.customerId) ?? trip.customerName ?? '\u05dc\u05e7\u05d5\u05d7 \u05dc\u05d0 \u05d9\u05d3\u05d5\u05e2'}`,
         trip.origin ? `\u05de\u05d5\u05e6\u05d0: ${trip.origin}` : '',
         trip.destination ? `\u05d9\u05e2\u05d3: ${trip.destination}` : '',
         trip.status === 'cancelled' ? `\u05e1\u05d8\u05d8\u05d5\u05e1: \u05d1\u05d5\u05d8\u05dc\u05d4${trip.cancellationReason ? ` (${trip.cancellationReason})` : ''}` : '',

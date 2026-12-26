@@ -77,7 +77,7 @@ export const saveBusinessSettings = async (input: BusinessSettingsInput) => {
   if (vat !== undefined && (!Number.isSafeInteger(vat) || vat < 0 || vat > MAX_VAT_RATE_BASIS_POINTS)) {
     throw new Error('VAT rate must be between 0 and 100 percent');
   }
-  if (!['day', 'week', 'month'].includes(input.defaultCalendarView)) throw new Error('Default calendar view is invalid');
+  if (input.defaultCalendarView !== 'month') throw new Error('Default calendar view is invalid');
   const email = input.email?.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Business email is invalid');
   await setDoc(settingsRef, {
@@ -89,10 +89,10 @@ export const saveBusinessSettings = async (input: BusinessSettingsInput) => {
     defaultCalendarView: input.defaultCalendarView,
     calendarSyncEnabled: input.calendarSyncEnabled === true,
     logoDriveFileId: input.logoDriveFileId || deleteField(),
-    currency: 'ILS',
-    locale: 'he-IL',
-    timeZone: 'Asia/Jerusalem',
-    weekStartsOn: 0,
+    currency: deleteField(),
+    locale: deleteField(),
+    timeZone: deleteField(),
+    weekStartsOn: deleteField(),
     updatedAt: Timestamp.now(),
   }, { merge: true });
 };

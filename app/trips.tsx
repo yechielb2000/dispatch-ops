@@ -144,12 +144,13 @@ export default function TripsScreen() {
       const customer = customers.find((item) => item.id === trip.customerId);
       const driver = drivers.find((item) => item.id === trip.driverId);
       const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
+      const customerName = customer?.name ?? trip.customerName ?? '';
       const driverName = driver?.fullName ?? '';
       const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
-      const searchable = `${trip.title} ${trip.customerName} ${trip.origin ?? ''} ${trip.destination ?? ''}`.toLocaleLowerCase('he-IL');
+      const searchable = `${trip.title} ${customerName} ${trip.origin ?? ''} ${trip.destination ?? ''}`.toLocaleLowerCase('he-IL');
       const date = israelDateKey(trip.startAt);
       return (!search || searchable.includes(search)) &&
-        (!customerSearch || (customer?.name ?? trip.customerName).toLocaleLowerCase('he-IL').includes(customerSearch)) &&
+        (!customerSearch || customerName.toLocaleLowerCase('he-IL').includes(customerSearch)) &&
         (!driverSearch || driverName.toLocaleLowerCase('he-IL').includes(driverSearch)) &&
         (!vehicleSearch || vehicleName.toLocaleLowerCase('he-IL').includes(vehicleSearch)) &&
         (!startDateFilter || date >= startDateFilter) &&
@@ -183,7 +184,6 @@ export default function TripsScreen() {
     const tripData: NewTrip = {
       title: duplicateTarget.title,
       customerId: duplicateTarget.customerId,
-      customerName: duplicateTarget.customerName,
       ...(duplicateTarget.description ? { description: duplicateTarget.description } : {}),
       ...(duplicateTarget.origin ? { origin: duplicateTarget.origin } : {}),
       ...(duplicateTarget.destination ? { destination: duplicateTarget.destination } : {}),
@@ -287,7 +287,7 @@ export default function TripsScreen() {
                 <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4" onPress={() => setSelectedTrip(trip)}>
                   <YStack flex={1} minWidth={200}>
                     <Paragraph fontWeight="700">{trip.title}</Paragraph>
-                    <Paragraph color="$gray10">{trip.customerName} · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}</Paragraph>
+                    <Paragraph color="$gray10">{customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName ?? 'לקוח לא ידוע'} · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}</Paragraph>
                   </YStack>
                   <Paragraph>{trip.startAt.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })}</Paragraph>
                 </XStack>
@@ -305,7 +305,7 @@ export default function TripsScreen() {
                 <Button chromeless onPress={() => setSelectedTrip(null)}>סגירה</Button>
               </XStack>
               <H2>{selectedTrip.title}</H2>
-              <Paragraph>{selectedTrip.customerName} · {statusLabels[selectedTrip.status]}</Paragraph>
+              <Paragraph>{customers.find((item) => item.id === selectedTrip.customerId)?.name ?? selectedTrip.customerName ?? 'לקוח לא ידוע'} · {statusLabels[selectedTrip.status]}</Paragraph>
               <Paragraph>{dateLabel(israelDateKey(selectedTrip.startAt))} · {selectedTrip.startAt.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })}</Paragraph>
               {selectedTrip.driverId ? <Paragraph>נהג: {drivers.find((driver) => driver.id === selectedTrip.driverId)?.fullName ?? 'לא ידוע'}</Paragraph> : null}
               {selectedTrip.vehicleId ? <Paragraph>רכב: {vehicles.find((vehicle) => vehicle.id === selectedTrip.vehicleId)?.name ?? 'לא ידוע'}</Paragraph> : null}
@@ -333,7 +333,7 @@ export default function TripsScreen() {
         {duplicateTarget ? <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
           <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
             <H2>שכפול נסיעה</H2>
-            <Paragraph>{duplicateTarget.title} · {duplicateTarget.customerName}</Paragraph>
+            <Paragraph>{duplicateTarget.title} · {customers.find((item) => item.id === duplicateTarget.customerId)?.name ?? duplicateTarget.customerName ?? 'לקוח לא ידוע'}</Paragraph>
             <Paragraph>התאריך החדש (השעות והמחירים יועתקו)</Paragraph>
             <RtlInput value={duplicateDate} onChangeText={(value) => { setDuplicateDate(value); setConflicts([]); setConflictNotice(''); }} placeholder="YYYY-MM-DD" />
             {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}

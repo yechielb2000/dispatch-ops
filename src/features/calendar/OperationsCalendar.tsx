@@ -9,6 +9,7 @@ import type { IsraelDayMarker } from './israelCalendar';
 import type { Trip, TripStatus } from './trip';
 import type { CalendarView } from './calendarViews';
 import { appTheme } from '../../ui/theme';
+import { RtlInput } from '../../ui/RtlInput';
 
 type StatusFilter = TripStatus | 'all';
 
@@ -71,6 +72,7 @@ interface OperationsCalendarProps {
   markers: Record<string, IsraelDayMarker>;
   statusFilter: StatusFilter;
   customerFilter: string;
+  customerNames: Map<string, string>;
   driverFilter: string;
   vehicleFilter: string;
   loading: boolean;
@@ -95,6 +97,7 @@ export function OperationsCalendar({
   markers,
   statusFilter,
   customerFilter,
+  customerNames,
   driverFilter,
   vehicleFilter,
   loading,
@@ -155,9 +158,9 @@ export function OperationsCalendar({
         ))}
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
-        <Input flex={1} minWidth={160} value={customerFilter} onChangeText={onCustomerFilterChange} placeholder="סינון לפי לקוח" />
-        <Input flex={1} minWidth={160} value={driverFilter} onChangeText={onDriverFilterChange} placeholder="סינון לפי נהג" />
-        <Input flex={1} minWidth={160} value={vehicleFilter} onChangeText={onVehicleFilterChange} placeholder="סינון לפי רכב" />
+        <RtlInput flex={1} minWidth={160} value={customerFilter} onChangeText={onCustomerFilterChange} placeholder="סינון לפי לקוח" />
+        <RtlInput flex={1} minWidth={160} value={driverFilter} onChangeText={onDriverFilterChange} placeholder="סינון לפי נהג" />
+        <RtlInput flex={1} minWidth={160} value={vehicleFilter} onChangeText={onVehicleFilterChange} placeholder="סינון לפי רכב" />
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
         {statusOptions.map((value) => (
@@ -190,7 +193,7 @@ export function OperationsCalendar({
                       <Text style={{ color: appTheme.color.heading, fontWeight: '700', textAlign: 'right' }}>{trip.title}</Text>
                       <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>{label}</Text>
                       <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>
-                        {trip.customerName} · {statusLabels[trip.status]}
+                        {customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע'} · {statusLabels[trip.status]}
                       </Text>
                     </YStack>
                   </XStack>

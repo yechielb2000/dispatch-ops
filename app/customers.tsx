@@ -215,7 +215,7 @@ export default function CustomersScreen() {
                   ? <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>
                   : customerTrips.map((trip) => (
                     <YStack key={trip.id} padding="$2" borderBottomWidth={1} borderColor="$gray4">
-                      <Paragraph fontWeight="700">{trip.title}</Paragraph>
+                      <Paragraph fontWeight="700">{trip.title || 'נסיעה'}</Paragraph>
                       <Paragraph color="$gray10">
                         {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {customerStatusLabel(trip.status)}
                       </Paragraph>

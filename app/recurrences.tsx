@@ -266,7 +266,6 @@ export default function RecurrencesScreen() {
     return {
       title: title.trim(),
       customerId: selectedCustomer.id,
-      customerName: selectedCustomer.name,
       ...(origin.trim() ? { origin: origin.trim() } : {}),
       ...(destination.trim() ? { destination: destination.trim() } : {}),
       ...(driverId ? { driverId } : {}),
@@ -557,7 +556,7 @@ export default function RecurrencesScreen() {
                 <YStack key={series.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
                   <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
                     <YStack flex={1}>
-                      <Paragraph fontWeight="700">{series.template.title} · {series.template.customerName}</Paragraph>
+                      <Paragraph fontWeight="700">{series.template.title} · {customers.find((item) => item.id === series.template.customerId)?.name ?? series.template.customerName ?? 'לקוח לא ידוע'}</Paragraph>
                       <Paragraph color="$gray10">{frequencyLabels[series.frequency]} · {series.startDate}–{series.endDate} · {series.isActive ? 'פעילה' : 'מושבתת'}</Paragraph>
                     </YStack>
                     {series.isActive

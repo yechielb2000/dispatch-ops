@@ -7,7 +7,8 @@ export interface Trip {
   googleCalendarEventId?: string;
   title: string;
   customerId: string;
-  customerName: string;
+  /** Optional display fallback for legacy trip documents. */
+  customerName?: string;
   description?: string;
   origin?: string;
   destination?: string;
