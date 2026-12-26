@@ -28,6 +28,8 @@ import { jerusalemDateTimeFields, parseJerusalemDateTime } from '../src/lib/date
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { DateTimeField } from '../src/ui/DateTimeField';
+import { DateRangePicker } from '../src/ui/DateRangePicker';
+import { filterVehicles } from '../src/features/fleet/vehicleSearch';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -158,6 +160,8 @@ export default function FleetScreen() {
   const router = useRouter();
   const { user, loading } = useSession();
   const [tab, setTab] = useState<FleetTab>('vehicles');
+  const [vehicleSearch, setVehicleSearch] = useState('');
+  const [vehicleStatusFilters, setVehicleStatusFilters] = useState<VehicleStatus[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [assignments, setAssignments] = useState<VehicleAssignment[]>([]);
@@ -235,6 +239,15 @@ export default function FleetScreen() {
     }
     return alerts;
   }, [vehicles]);
+  const filteredVehicles = useMemo(
+    () => filterVehicles(vehicles, vehicleSearch, vehicleStatusFilters),
+    [vehicleSearch, vehicleStatusFilters, vehicles],
+  );
+  const toggleVehicleStatusFilter = (status: VehicleStatus) => {
+    setVehicleStatusFilters((selected) =>
+      selected.includes(status) ? selected.filter((value) => value !== status) : [...selected, status],
+    );
+  };
   const availableVehicles = vehicles.filter((vehicle) => vehicle.status === 'AVAILABLE' && !vehicle.currentDriverId);
   const availableDrivers = drivers.filter((driver) => driver.status === 'ACTIVE' && !driver.currentAssignmentId);
 
@@ -470,7 +483,7 @@ export default function FleetScreen() {
   return (
     <YStack flex={1} backgroundColor="$gray1">
       <PageHeader title="צי רכב ונהגים" description="ניהול כלי רכב, נהגים ומסירות" />
-      <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
+      <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
         <YStack width="100%" maxWidth={920} gap="$4">
           <XStack gap="$2">
             <Button theme={tab === 'vehicles' ? 'blue' : 'alt1'} onPress={() => setTab('vehicles')}>רכבים ({vehicles.length})</Button>
@@ -495,26 +508,134 @@ export default function FleetScreen() {
             {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {tab === 'vehicles' ? (
-              vehicles.length === 0
-                ? <Paragraph color="$gray10">אין רכבים בצי</Paragraph>
-                : vehicles.map((vehicle) => {
-                  const currentDriver = drivers.find((driver) => driver.id === vehicle.currentDriverId);
-                  return (
-                    <XStack key={vehicle.id} justifyContent="space-between" alignItems="center" gap="$3" padding="$3" borderBottomWidth={1} borderColor="$gray4">
-                      <YStack flex={1}>
-                        <Paragraph fontWeight="700">{vehicle.name} · {vehicle.registrationNumber}</Paragraph>
-                        <Paragraph color="$gray10">
-                          {[vehicle.manufacturer, vehicle.model, vehicle.year].filter(Boolean).join(' ')} · {vehicleStatusLabel(vehicle.status)}
-                        </Paragraph>
-                        {vehicle.seatCount !== undefined ? <Paragraph color="$gray10">מספר מקומות ישיבה: {vehicle.seatCount}</Paragraph> : null}
-                        <Paragraph color="$gray10">נהג נוכחי: {currentDriver?.fullName ?? 'לא משויך'}</Paragraph>
-                        {vehicle.testExpiryDate ? <Paragraph color="$gray10">טסט: {vehicle.testExpiryDate}</Paragraph> : null}
-                        {vehicle.insuranceExpiryDate ? <Paragraph color="$gray10">ביטוח: {vehicle.insuranceExpiryDate}</Paragraph> : null}
-                      </YStack>
-                      <Button size="$2" onPress={() => openVehicle(vehicle)}>עריכה</Button>
-                    </XStack>
-                  );
-                })
+              <>
+                <RtlInput
+                  value={vehicleSearch}
+                  onChangeText={setVehicleSearch}
+                  placeholder="חיפוש לפי שם רכב או מספר רישוי"
+                  accessibilityLabel="חיפוש רכבים לפי שם או מספר רישוי"
+                />
+                <YStack gap="$2">
+                  <Paragraph color="$gray10">סינון לפי מצב רכב</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    <Button
+                      size="$2"
+                      theme={vehicleStatusFilters.length === 0 ? 'blue' : 'alt1'}
+                      onPress={() => setVehicleStatusFilters([])}
+                    >
+                      כל המצבים
+                    </Button>
+                    {vehicleStatusOptions.map((option) => {
+                      const selected = vehicleStatusFilters.includes(option.value);
+                      return (
+                        <Button
+                          key={option.value}
+                          size="$2"
+                          theme={selected ? 'blue' : 'alt1'}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: selected }}
+                          onPress={() => toggleVehicleStatusFilter(option.value)}
+                        >
+                          {selected ? '✓ ' : ''}{option.label}
+                        </Button>
+                      );
+                    })}
+                  </XStack>
+                </YStack>
+                {vehicles.length === 0
+                  ? <Paragraph color="$gray10">אין רכבים בצי</Paragraph>
+                  : filteredVehicles.length === 0
+                    ? <Paragraph color="$gray10">לא נמצאו רכבים התואמים לחיפוש ולסינון</Paragraph>
+                    : filteredVehicles.map((vehicle) => {
+                      const currentDriver = drivers.find((driver) => driver.id === vehicle.currentDriverId);
+                      const statusTone = {
+                        AVAILABLE: { backgroundColor: '$green3', color: '$green10' },
+                        IN_USE: { backgroundColor: '$blue3', color: '$blue10' },
+                        MAINTENANCE: { backgroundColor: '$orange3', color: '$orange10' },
+                        OUT_OF_SERVICE: { backgroundColor: '$red3', color: '$red10' },
+                      }[vehicle.status];
+                      return (
+                        <Card
+                          key={vehicle.id}
+                          backgroundColor="$gray2"
+                          borderColor="$gray4"
+                          borderWidth={1}
+                          borderRadius="$5"
+                          padding="$2"
+                          gap="$2"
+                        >
+                          <XStack justifyContent="space-between" alignItems="center" gap="$3">
+                            <Paragraph fontSize="$5" fontWeight="700" color="$gray12" textAlign="right">
+                              {vehicle.name}
+                            </Paragraph>
+                            <XStack alignItems="center" gap="$2">
+                              <Paragraph
+                                backgroundColor={statusTone.backgroundColor}
+                                borderRadius="$10"
+                                color={statusTone.color}
+                                fontSize="$2"
+                                fontWeight="700"
+                                paddingHorizontal="$2"
+                                paddingVertical="$1"
+                              >
+                                {vehicleStatusLabel(vehicle.status)}
+                              </Paragraph>
+                              <Button size="$2" onPress={() => openVehicle(vehicle)}>עריכה</Button>
+                            </XStack>
+                          </XStack>
+                          <XStack flexWrap="wrap" alignItems="center" gap="$2">
+                            <XStack flex={1} minWidth={160} alignItems="center" flexWrap="wrap" gap="$2">
+                              <Paragraph color="$gray10" fontSize="$3" textAlign="right">
+                                {[vehicle.manufacturer, vehicle.model, vehicle.year].filter(Boolean).join(' ') || 'פרטי דגם לא הוזנו'}
+                              </Paragraph>
+                              <Paragraph
+                                backgroundColor="$gray1"
+                                borderColor="$blue8"
+                                borderWidth={1}
+                                borderRadius="$2"
+                                color="$blue10"
+                                fontSize="$3"
+                                fontWeight="700"
+                                paddingHorizontal="$2"
+                                paddingVertical="$1"
+                                selectable
+                              >
+                                {vehicle.registrationNumber}
+                              </Paragraph>
+                            </XStack>
+                            <XStack flex={2} minWidth={260} flexWrap="wrap" gap="$2">
+                            {vehicle.seatCount !== undefined ? (
+                              <YStack flex={1} minWidth={130} backgroundColor="$gray3" borderRadius="$3" paddingHorizontal="$2" paddingVertical="$1" gap="$1">
+                                <Paragraph color="$gray10" fontSize="$2">מקומות ישיבה</Paragraph>
+                                <Paragraph fontWeight="600">{vehicle.seatCount}</Paragraph>
+                              </YStack>
+                            ) : null}
+                            <YStack flex={1} minWidth={130} backgroundColor="$gray3" borderRadius="$3" paddingHorizontal="$2" paddingVertical="$1" gap="$1">
+                              <Paragraph color="$gray10" fontSize="$2">נהג נוכחי</Paragraph>
+                              <Paragraph fontWeight="600">{currentDriver?.fullName ?? 'לא משויך'}</Paragraph>
+                            </YStack>
+                            </XStack>
+                          </XStack>
+                          {vehicle.testExpiryDate || vehicle.insuranceExpiryDate ? (
+                            <XStack flexWrap="wrap" gap="$2" borderTopWidth={1} borderColor="$gray4" paddingTop="$1">
+                              {vehicle.testExpiryDate ? (
+                                <XStack flex={1} minWidth={120} justifyContent="space-between" alignItems="center" gap="$1">
+                                  <Paragraph color="$gray10" fontSize="$2">טסט עד</Paragraph>
+                                  <Paragraph fontWeight="600" selectable>{vehicle.testExpiryDate}</Paragraph>
+                                </XStack>
+                              ) : null}
+                              {vehicle.insuranceExpiryDate ? (
+                                <XStack flex={1} minWidth={120} justifyContent="space-between" alignItems="center" gap="$1">
+                                  <Paragraph color="$gray10" fontSize="$2">ביטוח עד</Paragraph>
+                                  <Paragraph fontWeight="600" selectable>{vehicle.insuranceExpiryDate}</Paragraph>
+                                </XStack>
+                              ) : null}
+                            </XStack>
+                          ) : null}
+                        </Card>
+                      );
+                    })}
+              </>
             ) : tab === 'drivers' ? drivers.length === 0
               ? <Paragraph color="$gray10">אין נהגים במערכת</Paragraph>
               : drivers.map((driver) => (
@@ -570,21 +691,33 @@ export default function FleetScreen() {
               {formKind === 'vehicles' ? (
                 <>
                   <RtlInput value={vehicleName} onChangeText={setVehicleName} placeholder="שם הרכב" />
-                  <RtlInput value={registrationNumber} onChangeText={setRegistrationNumber} placeholder="מספר רישוי" />
+                  <RtlInput value={registrationNumber} onChangeText={setRegistrationNumber} placeholder="מספר רישוי" numericOnly />
                   <XStack gap="$2" direction="rtl">
                     <RtlInput flex={1} value={manufacturer} onChangeText={setManufacturer} placeholder="יצרן" />
                     <RtlInput flex={1} value={model} onChangeText={setModel} placeholder="דגם" />
-                    <RtlInput flex={1} value={year} onChangeText={setYear} placeholder="שנה" keyboardType="number-pad" />
+                    <RtlInput flex={1} value={year} onChangeText={setYear} placeholder="שנה" numericOnly />
                   </XStack>
-                  <RtlInput value={seatCount} onChangeText={setSeatCount} placeholder="מספר מקומות ישיבה" keyboardType="number-pad" />
+                  <RtlInput value={seatCount} onChangeText={setSeatCount} placeholder="מספר מקומות ישיבה" numericOnly />
                   <Paragraph>מצב תפעולי</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {vehicleStatusOptions.map((option) => (
                       <Button key={option.value} size="$2" theme={vehicleStatus === option.value ? 'blue' : 'alt1'} onPress={() => setVehicleStatus(option.value)}>{option.label}</Button>
                     ))}
                   </XStack>
-                  <RtlInput value={testExpiryDate} onChangeText={setTestExpiryDate} placeholder="תאריך טסט (YYYY-MM-DD)" />
-                  <RtlInput value={insuranceExpiryDate} onChangeText={setInsuranceExpiryDate} placeholder="תאריך ביטוח (YYYY-MM-DD)" />
+                  <DateRangePicker
+                    selectionMode="single"
+                    date={testExpiryDate}
+                    label="תאריך טסט"
+                    onChange={setTestExpiryDate}
+                    onClear={() => setTestExpiryDate('')}
+                  />
+                  <DateRangePicker
+                    selectionMode="single"
+                    date={insuranceExpiryDate}
+                    label="תאריך ביטוח"
+                    onChange={setInsuranceExpiryDate}
+                    onClear={() => setInsuranceExpiryDate('')}
+                  />
                   <RtlInput value={safetyOfficerName} onChangeText={setSafetyOfficerName} placeholder="שם קצין בטיחות" />
                   <RtlInput value={safetyOfficerPhone} onChangeText={setSafetyOfficerPhone} placeholder="טלפון קצין בטיחות" keyboardType="phone-pad" />
                   <RtlInput value={vehicleNotes} onChangeText={setVehicleNotes} placeholder="הערות" />
@@ -594,8 +727,14 @@ export default function FleetScreen() {
                   <RtlInput value={driverName} onChangeText={setDriverName} placeholder="שם מלא" />
                   <RtlInput value={driverPhone} onChangeText={setDriverPhone} placeholder="טלפון" keyboardType="phone-pad" />
                   <RtlInput value={driverEmail} onChangeText={setDriverEmail} placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
-                  <RtlInput value={licenseNumber} onChangeText={setLicenseNumber} placeholder="מספר רישיון" />
-                  <RtlInput value={licenseExpiryDate} onChangeText={setLicenseExpiryDate} placeholder="תוקף רישיון (YYYY-MM-DD)" />
+                  <RtlInput value={licenseNumber} onChangeText={setLicenseNumber} placeholder="מספר רישיון" numericOnly />
+                  <DateRangePicker
+                    selectionMode="single"
+                    date={licenseExpiryDate}
+                    label="תוקף רישיון"
+                    onChange={setLicenseExpiryDate}
+                    onClear={() => setLicenseExpiryDate('')}
+                  />
                   <Paragraph>מצב נהג</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {driverStatusOptions.map((option) => (
@@ -648,7 +787,7 @@ export default function FleetScreen() {
                   setStartTime(time);
                 }}
               />
-              <RtlInput value={startMileage} onChangeText={setStartMileage} placeholder="קילומטראז׳ במסירה" keyboardType="number-pad" />
+              <RtlInput value={startMileage} onChangeText={setStartMileage} placeholder="קילומטראז׳ במסירה" numericOnly />
               <RtlInput value={startNotes} onChangeText={setStartNotes} placeholder="הערות במסירה" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
@@ -677,7 +816,7 @@ export default function FleetScreen() {
                   setEndTime(time);
                 }}
               />
-              <RtlInput value={endMileage} onChangeText={setEndMileage} placeholder="קילומטראז׳ בהחזרה" keyboardType="number-pad" />
+              <RtlInput value={endMileage} onChangeText={setEndMileage} placeholder="קילומטראז׳ בהחזרה" numericOnly />
               <RtlInput value={endCondition} onChangeText={setEndCondition} placeholder="מצב הרכב בהחזרה" />
               <RtlInput value={endNotes} onChangeText={setEndNotes} placeholder="הערות החזרה" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}

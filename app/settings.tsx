@@ -185,7 +185,7 @@ export default function SettingsScreen() {
           <Card elevate padding="$4" gap="$3">
             <H2>לוגו לדוחות PDF</H2>
             <Paragraph color="$gray10">הלוגו יישמר ב־Google Drive של החשבון ויופיע בפינה הימנית העליונה של הדוח.</Paragraph>
-            <Button onPress={selectLogo} disabled={saving || loadingSettings}>בחירת לוגו והעלאה ל־Google Drive</Button>
+            <Button onPress={selectLogo} disabled={saving || loadingSettings}>בחירת לוגו</Button>
             <Paragraph>{logoDriveFileId ? 'נבחר לוגו ב־Google Drive' : 'לא הוגדר לוגו'}</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">

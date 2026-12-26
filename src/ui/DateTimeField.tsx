@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Platform, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Button } from './Button';
-import { Paragraph, XStack, YStack } from 'tamagui';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 
 type DateTimeFieldProps = {
   label: string;
@@ -79,6 +79,7 @@ export function DateTimeField({ label, date, time, onChange }: DateTimeFieldProp
       <YStack gap="$2">
         <Paragraph>{label}</Paragraph>
         <Button
+          theme="alt1"
           accessibilityLabel={`${label}: ${fields.date} ${fields.time}`}
           direction="rtl"
           justifyContent="flex-start"
@@ -91,7 +92,7 @@ export function DateTimeField({ label, date, time, onChange }: DateTimeFieldProp
       {Platform.OS === 'ios' ? (
         <Modal transparent visible={pickerOpen} animationType="fade" onRequestClose={() => setPickerOpen(false)}>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.48)' }}>
-            <YStack width="100%" maxWidth={420} backgroundColor="white" borderRadius="$4" padding="$3" gap="$2">
+            <Card elevate padding="$4" gap="$3" width="100%" maxWidth={420}>
               <XStack justifyContent="space-between" direction="rtl">
                 <Button chromeless onPress={() => setPickerOpen(false)}>ביטול</Button>
                 <Button theme="blue" onPress={() => {
@@ -105,11 +106,12 @@ export function DateTimeField({ label, date, time, onChange }: DateTimeFieldProp
                 mode="datetime"
                 display="spinner"
                 locale="he-IL"
+                is24Hour
                 onChange={(event, selectedValue) => {
                   if (event.type === 'set' && selectedValue) setPendingValue(selectedValue);
                 }}
               />
-            </YStack>
+            </Card>
           </View>
         </Modal>
       ) : null}

@@ -3,12 +3,23 @@ import { Modal } from 'react-native';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from './Button';
 
-interface DateRangePickerProps {
+type DateRangePickerProps = {
+  selectionMode?: 'range';
   startDate: string;
   endDate: string;
   onChange: (startDate: string, endDate: string) => void;
   onClear?: () => void;
-}
+};
+
+type SingleDatePickerProps = {
+  selectionMode: 'single';
+  date: string;
+  label: string;
+  onChange: (date: string) => void;
+  onClear?: () => void;
+};
+
+type Props = DateRangePickerProps | SingleDatePickerProps;
 
 const monthKeyFor = (dateKey: string) => dateKey.slice(0, 7);
 const todayDateKey = () => {
@@ -34,7 +45,10 @@ const monthLabel = (monthKey: string) => new Date(`${monthKey}-01T12:00:00.000Z`
 const dateLabel = (dateKey: string) => new Date(`${dateKey}T12:00:00.000Z`)
   .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' });
 
-export function DateRangePicker({ startDate, endDate, onChange, onClear }: DateRangePickerProps) {
+export function DateRangePicker(props: Props) {
+  const isSingleDate = props.selectionMode === 'single';
+  const startDate = isSingleDate ? props.date : props.startDate;
+  const endDate = isSingleDate ? props.date : props.endDate;
   const [isOpen, setIsOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() => monthKeyFor(startDate || todayDateKey()));
   const [draftStart, setDraftStart] = useState(startDate);
@@ -50,6 +64,12 @@ export function DateRangePicker({ startDate, endDate, onChange, onClear }: DateR
   };
 
   const selectDate = (dateKey: string) => {
+    if (isSingleDate) {
+      setDraftStart(dateKey);
+      setDraftEnd(dateKey);
+      return;
+    }
+
     if (!selectingEnd) {
       setDraftStart(dateKey);
       setDraftEnd('');
@@ -77,25 +97,37 @@ export function DateRangePicker({ startDate, endDate, onChange, onClear }: DateR
   return (
     <>
       <YStack gap="$1" direction="rtl">
-        <Paragraph textAlign="right" writingDirection="rtl">טווח תאריכים</Paragraph>
+        <Paragraph textAlign="right" writingDirection="rtl">
+          {isSingleDate ? props.label : 'טווח תאריכים'}
+        </Paragraph>
         <XStack gap="$2" alignItems="center" direction="rtl">
           <Button theme="alt1" onPress={openPicker}>
             <Paragraph textAlign="right" writingDirection="rtl">
-              {startDate && endDate ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : 'בחירת טווח תאריכים'}
+              {isSingleDate
+                ? startDate ? dateLabel(startDate) : 'בחירת תאריך'
+                : startDate && endDate ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : 'בחירת טווח תאריכים'}
             </Paragraph>
           </Button>
-          {onClear && (startDate || endDate) ? <Button size="$2" chromeless onPress={onClear}>ניקוי טווח</Button> : null}
+          {props.onClear && (startDate || endDate) ? (
+            <Button size="$2" chromeless onPress={props.onClear}>
+              {isSingleDate ? 'ניקוי תאריך' : 'ניקוי טווח'}
+            </Button>
+          ) : null}
         </XStack>
       </YStack>
       <Modal visible={isOpen} transparent animationType="fade" onRequestClose={() => setIsOpen(false)}>
         <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
           <Card elevate padding="$4" gap="$3" width="100%" maxWidth={420}>
             <XStack justifyContent="space-between" alignItems="center">
-              <Paragraph fontWeight="700">בחירת טווח תאריכים</Paragraph>
+              <Paragraph fontWeight="700">
+                {isSingleDate ? props.label : 'בחירת טווח תאריכים'}
+              </Paragraph>
               <Button chromeless onPress={() => setIsOpen(false)}>סגירה</Button>
             </XStack>
             <Paragraph color="$gray10">
-              {selectingEnd ? `בחרו תאריך סיום · ${dateLabel(draftStart)}` : 'בחרו תאריך התחלה'}
+              {isSingleDate
+                ? 'בחרו תאריך'
+                : selectingEnd ? `בחרו תאריך סיום · ${dateLabel(draftStart)}` : 'בחרו תאריך התחלה'}
             </Paragraph>
             <XStack justifyContent="space-between" alignItems="center">
               <Button size="$2" chromeless onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}>החודש הקודם</Button>
@@ -108,8 +140,8 @@ export function DateRangePicker({ startDate, endDate, onChange, onClear }: DateR
               ))}
               {calendarCells.map((dateKey, index) => {
                 if (!dateKey) return <YStack key={`empty-${index}`} width="14.28%" height={42} />;
-                const isEndpoint = dateKey === draftStart || dateKey === draftEnd;
-                const isInRange = Boolean(draftEnd && dateKey > draftStart && dateKey < draftEnd);
+                const isEndpoint = dateKey === draftStart || (!isSingleDate && dateKey === draftEnd);
+                const isInRange = !isSingleDate && Boolean(draftEnd && dateKey > draftStart && dateKey < draftEnd);
                 return (
                   <Button
                     key={dateKey}
@@ -132,13 +164,14 @@ export function DateRangePicker({ startDate, endDate, onChange, onClear }: DateR
               <Button onPress={() => setIsOpen(false)}>ביטול</Button>
               <Button
                 theme="blue"
-                disabled={!draftStart || !draftEnd}
+                disabled={!draftStart || (!isSingleDate && !draftEnd)}
                 onPress={() => {
-                  onChange(draftStart, draftEnd);
+                  if (props.selectionMode === 'single') props.onChange(draftStart);
+                  else props.onChange(draftStart, draftEnd);
                   setIsOpen(false);
                 }}
               >
-                בחירת טווח
+                {isSingleDate ? 'בחירת תאריך' : 'בחירת טווח'}
               </Button>
             </XStack>
           </Card>
