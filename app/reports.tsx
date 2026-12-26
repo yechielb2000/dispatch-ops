@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { RtlInput } from '../src/ui/RtlInput';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
@@ -25,6 +25,7 @@ import { DataTable } from '../src/ui/DataTable';
 import { DRIVE_FILE_SCOPE, requestGoogleAccessToken } from '../src/features/integrations/googleAuthorization';
 import { getDriveImageDataUrl } from '../src/features/integrations/googleDrive';
 import { formatIlsAgorot as ils } from '../src/features/finance/money';
+import ReportPdfPreview from '../src/features/reports/ReportPdfPreview.web';
 
 type ExecutionFilter = 'all' | 'manual' | 'recurring';
 type StatusFilter = TripStatus | 'all';
@@ -67,6 +68,7 @@ export default function ReportsScreen() {
   const [reportType, setReportType] = useState<ReportType>('trips');
   const [loadingData, setLoadingData] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<null | { title: string; logoDataUrl?: string }>(null);
   const [error, setError] = useState('');
   const { width } = useWindowDimensions();
 
@@ -152,7 +154,11 @@ export default function ReportsScreen() {
         const logoDataUrl = settings.logoDriveFileId
           ? await getDriveImageDataUrl(await requestGoogleAccessToken(DRIVE_FILE_SCOPE), settings.logoDriveFileId)
           : undefined;
-        await exportPdf(title, settings.name, periodLabel, report.columns, report.rows, logoDataUrl);
+        if (Platform.OS === 'web') {
+          setPdfPreview({ title, logoDataUrl });
+        } else {
+          await exportPdf(title, settings.name, periodLabel, report.columns, report.rows, logoDataUrl);
+        }
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'יצוא הדוח נכשל');
@@ -160,6 +166,8 @@ export default function ReportsScreen() {
       setExporting(false);
     }
   };
+
+  if (pdfPreview) return <ReportPdfPreview title={pdfPreview.title} businessName={settings.name} periodLabel={periodLabel} columns={report.columns} rows={report.rows} logoDataUrl={pdfPreview.logoDataUrl} onClose={() => setPdfPreview(null)} />;
 
   if (!firebaseConfigured || loading || !user) {
     return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;

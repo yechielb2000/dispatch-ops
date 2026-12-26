@@ -45,3 +45,23 @@ export async function getDriveImageDataUrl(accessToken: string, fileId: string) 
     reader.readAsDataURL(blob);
   });
 }
+
+export async function uploadPdfToDrive(accessToken: string, pdf: Blob, name: string) {
+  const boundary = `dispatch-ops-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const contentType = `multipart/related; boundary=${boundary}`;
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+    JSON.stringify({ name, mimeType: 'application/pdf' }),
+    `\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`, pdf, `\r\n--${boundary}--`,
+  ], { type: contentType });
+  const response = await checkedResponse(await fetch(`${driveFileUploadUrl}?uploadType=multipart&fields=id,webViewLink`, {
+    method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': contentType }, body,
+  }));
+  const file = await response.json() as { id?: unknown; webViewLink?: unknown };
+  if (typeof file.id !== 'string' || !file.id) throw new Error('Google Drive did not return a file ID');
+  await checkedResponse(await fetch(`${driveFilesUrl}/${encodeURIComponent(file.id)}/permissions`, {
+    method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'reader', type: 'anyone' }),
+  }));
+  return typeof file.webViewLink === 'string' ? file.webViewLink : `https://drive.google.com/file/d/${file.id}/view`;
+}

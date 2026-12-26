@@ -45,8 +45,6 @@ export default function RootLayout() {
     }
   }, []);
   if (fontError) throw fontError;
-  if (!fontsLoaded) return null;
-
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <TamaguiProvider config={tamaguiConfig}>
