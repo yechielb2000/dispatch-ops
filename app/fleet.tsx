@@ -36,6 +36,13 @@ import { z } from 'zod';
 
 type FleetTab = 'vehicles' | 'drivers' | 'assignments';
 type RecordForm = 'vehicles' | 'drivers';
+type VehicleCondition = 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR';
+const vehicleConditionOptions: Array<{ value: VehicleCondition; label: string }> = [
+  { value: 'EXCELLENT', label: 'מצוין' },
+  { value: 'GOOD', label: 'טוב' },
+  { value: 'FAIR', label: 'סביר' },
+  { value: 'POOR', label: 'דורש טיפול' },
+];
 
 const vehicleStatusOptions: Array<{ value: VehicleStatus; label: string }> = [
   { value: 'AVAILABLE', label: 'זמין' },
@@ -71,6 +78,8 @@ const vehicleSchema = z.object({
   year: optionalInteger(1900, 2200),
   seatCount: optionalInteger(1),
   vehicleStatus: z.enum(['AVAILABLE', 'IN_USE', 'MAINTENANCE', 'OUT_OF_SERVICE']),
+  vehicleCondition: z.enum(['EXCELLENT', 'GOOD', 'FAIR', 'POOR']),
+  vehicleConditionDescription: z.string(),
   testExpiryDate: optionalIsoDate,
   insuranceExpiryDate: optionalIsoDate,
   safetyOfficerName: z.string(),
@@ -80,7 +89,7 @@ const vehicleSchema = z.object({
 type VehicleFormValues = z.infer<typeof vehicleSchema>;
 const defaultVehicleForm: VehicleFormValues = {
   vehicleName: '', registrationNumber: '', manufacturer: '', model: '', year: '', seatCount: '',
-  vehicleStatus: 'AVAILABLE', testExpiryDate: '', insuranceExpiryDate: '', safetyOfficerName: '',
+  vehicleStatus: 'AVAILABLE', vehicleCondition: 'GOOD', vehicleConditionDescription: '', testExpiryDate: '', insuranceExpiryDate: '', safetyOfficerName: '',
   safetyOfficerPhone: '', vehicleNotes: '',
 };
 const driverSchema = z.object({
@@ -195,7 +204,7 @@ export default function FleetScreen() {
   const vehicleForm = useForm<VehicleFormValues>({ resolver: zodResolver(vehicleSchema), defaultValues: defaultVehicleForm });
   const { handleSubmit: handleVehicleSubmit, reset: resetVehicle, setValue: setVehicleValue, watch: watchVehicle } = vehicleForm;
   const vehicleValues = watchVehicle();
-  const { vehicleName, registrationNumber, manufacturer, model, year, seatCount, vehicleStatus, testExpiryDate, insuranceExpiryDate, safetyOfficerName, safetyOfficerPhone, vehicleNotes } = vehicleValues;
+  const { vehicleName, registrationNumber, manufacturer, model, year, seatCount, vehicleStatus, vehicleCondition, vehicleConditionDescription, testExpiryDate, insuranceExpiryDate, safetyOfficerName, safetyOfficerPhone, vehicleNotes } = vehicleValues;
   const setVehicleName = (value: string) => setVehicleValue('vehicleName', value, { shouldDirty: true });
   const setRegistrationNumber = (value: string) => setVehicleValue('registrationNumber', value, { shouldDirty: true });
   const setManufacturer = (value: string) => setVehicleValue('manufacturer', value, { shouldDirty: true });
@@ -203,6 +212,8 @@ export default function FleetScreen() {
   const setYear = (value: string) => setVehicleValue('year', value, { shouldDirty: true });
   const setSeatCount = (value: string) => setVehicleValue('seatCount', value, { shouldDirty: true });
   const setVehicleStatus = (value: VehicleStatus) => setVehicleValue('vehicleStatus', value, { shouldDirty: true });
+  const setVehicleCondition = (value: VehicleCondition) => setVehicleValue('vehicleCondition', value, { shouldDirty: true });
+  const setVehicleConditionDescription = (value: string) => setVehicleValue('vehicleConditionDescription', value, { shouldDirty: true });
   const setTestExpiryDate = (value: string) => setVehicleValue('testExpiryDate', value, { shouldDirty: true });
   const setInsuranceExpiryDate = (value: string) => setVehicleValue('insuranceExpiryDate', value, { shouldDirty: true });
   const setSafetyOfficerName = (value: string) => setVehicleValue('safetyOfficerName', value, { shouldDirty: true });
@@ -294,6 +305,8 @@ export default function FleetScreen() {
       year: vehicle.year?.toString() ?? '',
       seatCount: vehicle.seatCount?.toString() ?? '',
       vehicleStatus: vehicle.status,
+      vehicleCondition: vehicle.condition ?? 'GOOD',
+      vehicleConditionDescription: vehicle.conditionDescription ?? '',
       testExpiryDate: vehicle.testExpiryDate ?? '',
       insuranceExpiryDate: vehicle.insuranceExpiryDate ?? '',
       safetyOfficerName: vehicle.safetyOfficerName ?? '',
@@ -424,6 +437,8 @@ export default function FleetScreen() {
       year: values.year ? Number(values.year) : undefined,
       seatCount: values.seatCount ? Number(values.seatCount) : undefined,
       status: values.vehicleStatus,
+      condition: values.vehicleCondition,
+      conditionDescription: values.vehicleConditionDescription,
       testExpiryDate: values.testExpiryDate,
       insuranceExpiryDate: values.insuranceExpiryDate,
       safetyOfficerName: values.safetyOfficerName,
@@ -541,6 +556,13 @@ export default function FleetScreen() {
                       );
                     })}
                   </XStack>
+                  <Paragraph>מצב הרכב</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    {vehicleConditionOptions.map((option) => (
+                      <Button key={option.value} size="$2" theme={vehicleCondition === option.value ? 'blue' : 'alt1'} onPress={() => setVehicleCondition(option.value)}>{option.label}</Button>
+                    ))}
+                  </XStack>
+                  <RtlInput value={vehicleConditionDescription} onChangeText={setVehicleConditionDescription} placeholder="תיאור מצב הרכב (לא חובה)" />
                 </YStack>
                 {vehicles.length === 0
                   ? <Paragraph color="$gray10">אין רכבים בצי</Paragraph>

@@ -3,6 +3,7 @@ import { db } from '../../lib/firebase';
 
 export type VehicleStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type DriverStatus = 'ACTIVE' | 'INACTIVE';
+export type VehicleCondition = 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR';
 
 export interface Vehicle {
   id: string;
@@ -13,6 +14,8 @@ export interface Vehicle {
   year?: number;
   seatCount?: number;
   status: VehicleStatus;
+  condition?: VehicleCondition;
+  conditionDescription?: string;
   currentDriverId?: string;
   testExpiryDate?: string;
   insuranceExpiryDate?: string;
@@ -114,6 +117,8 @@ const vehicleFields = (input: VehicleInput) => ({
   ...(input.year ? { year: input.year } : {}),
   seatCount: input.seatCount ?? null,
   status: input.status,
+  condition: input.condition ?? 'GOOD',
+  conditionDescription: optionalText(input.conditionDescription),
   testExpiryDate: optionalText(input.testExpiryDate),
   insuranceExpiryDate: optionalText(input.insuranceExpiryDate),
   safetyOfficerName: optionalText(input.safetyOfficerName),
@@ -145,6 +150,8 @@ export const listenVehicles = (next: (items: Vehicle[]) => void, fail: (error: E
         year: typeof data.year === 'number' ? data.year : undefined,
         seatCount: typeof data.seatCount === 'number' ? data.seatCount : undefined,
         status,
+        condition: (['EXCELLENT', 'GOOD', 'FAIR', 'POOR'] as const).find((value) => value === data.condition) ?? 'GOOD',
+        conditionDescription: typeof data.conditionDescription === 'string' ? data.conditionDescription : undefined,
         currentDriverId: typeof data.currentDriverId === 'string' ? data.currentDriverId : undefined,
         testExpiryDate: typeof data.testExpiryDate === 'string' ? data.testExpiryDate : undefined,
         insuranceExpiryDate: typeof data.insuranceExpiryDate === 'string' ? data.insuranceExpiryDate : undefined,
