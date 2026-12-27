@@ -19,3 +19,14 @@ The finance screen reports trip-date totals and payment-date ledger entries. Rep
 The owner can select a PNG or JPEG business logo in Settings. The app uploads it to the owner's Drive using the `drive.file` scope and stores its Drive file ID in business settings; PDF export reads the image from Drive on demand. Calendar authorization is a separate setting, off by default. After saving the enabled setting, use **Sync trips now** to create or update app trips in the owner's primary Google Calendar. Sync is manual and runs on the current device; this MVP has no server or background sync. Enable the Google Drive API and Google Calendar API and configure the OAuth consent screen/scopes for the Firebase Google OAuth clients before production use.
 
 Run `npm test` for focused domain tests, `npm run typecheck` for TypeScript validation, and `npx expo export --platform web` / `npx expo export --platform android` to verify platform bundles. The owner-only Firestore rules tests run against the emulator with `firebase emulators:exec --project dispatch-ops-rules-test --only firestore "npm test -- firestore.rules.test.ts"`.
+
+## Windows desktop app
+
+The Windows desktop build packages the Expo web export in an Electron window. It serves packaged files from a loopback HTTP server so Firebase Google sign-in has a normal `localhost` web origin; no web hosting is required. Firebase services still require internet access.
+
+1. Copy `.env.example` to `.env` and fill in the Firebase web app values and Google web client ID.
+2. Add `localhost` to Firebase Authentication's authorized domains. Configure the Google OAuth web client with the Firebase auth handler redirect URI shown in Firebase Authentication settings.
+3. Run `npm run desktop:dev` to launch the web app in Electron during development.
+4. Run `npm run desktop:build` on Windows to create `release/DispatchOps-Setup-1.0.0.exe`.
+
+The installer is unsigned, so Windows SmartScreen may show a publisher warning. Logo selection uses the browser file picker, and report exports use browser downloads and printing in the desktop window. Verify Google login and those flows with the production Firebase and OAuth settings before distributing the installer.

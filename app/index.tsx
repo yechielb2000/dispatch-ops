@@ -506,6 +506,12 @@ export default function Home() {
         backgroundColor="$gray1"
       >
         <Card elevate padding="$5" gap="$4" maxWidth={420} width="100%">
+          <Image
+            accessibilityLabel="Dispatch Ops"
+            source={require('../assets/branding/app-icon.png')}
+            resizeMode="contain"
+            style={{ width: 132, height: 132, alignSelf: 'center' }}
+          />
           <H1 textAlign="center">ניהול הסעות</H1>
           <Paragraph textAlign="center">יומן תפעולי לניהול הנסיעות והצי</Paragraph>
           <Button

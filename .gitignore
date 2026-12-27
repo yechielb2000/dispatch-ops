@@ -1,6 +1,8 @@
 ﻿node_modules/
 .expo/
 dist/
+desktop-dist/
+release/
 .env
 
 google-services.json

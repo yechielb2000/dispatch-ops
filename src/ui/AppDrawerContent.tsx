@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DrawerContentScrollView, DrawerItemList } from '@react-navigation/drawer';
 import type { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { signOut } from 'firebase/auth';
-import { Pressable } from 'react-native';
+import { Image, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Paragraph, XStack, YStack } from 'tamagui';
 import { useSession } from '../features/auth/useSession';
@@ -39,6 +39,12 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           alignItems="center"
           backgroundColor={appTheme.color.sidebarHeader}
         >
+          <Image
+            accessibilityLabel="Dispatch Ops"
+            source={require('../../assets/branding/app-icon.png')}
+            resizeMode="contain"
+            style={{ width: 36, height: 36, marginRight: 10, borderRadius: 6 }}
+          />
           <Paragraph color="white" fontSize="$5" fontWeight="800">
             ניהול נסיעות
           </Paragraph>

@@ -4,8 +4,14 @@
     "slug": "dispatch-ops",
     "scheme": "dispatchops",
     "version": "1.0.0",
+    "icon": "./assets/branding/app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/branding/dispatch-ops-logo.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "plugins": [
       "expo-router",
       "@react-native-google-signin/google-signin",
@@ -23,11 +29,16 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/branding/app-icon.png"
     },
     "android": {
       "package": "com.yechiel.dispatchops",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/branding/app-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
     }
   }
 }

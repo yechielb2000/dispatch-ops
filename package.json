@@ -7,6 +7,10 @@
     "start": "expo start",
     "web": "expo start --web",
     "android": "expo start --android",
+    "desktop:dev": "concurrently -k \"expo start --web --port 8081\" \"wait-on http://localhost:8081 && electron .\"",
+    "desktop:build": "npm run desktop:export && electron-builder --win nsis",
+    "desktop:export": "expo export --platform web && node scripts/prepare-desktop.mjs",
+    "desktop:pack": "npm run desktop:export && electron-builder --dir --win",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
@@ -50,11 +54,42 @@
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"
   },
+  "build": {
+    "extraMetadata": {
+      "main": "desktop/main.cjs"
+    },
+    "appId": "com.yechiel.dispatchops.desktop",
+    "productName": "ניהול הסעות",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*",
+      "desktop-dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/branding/app-icon.ico",
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "DispatchOps-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
     "@types/react": "~19.1.0",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "prettier": "^3.10.3",
     "typescript": "~5.9.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
   }
 }
