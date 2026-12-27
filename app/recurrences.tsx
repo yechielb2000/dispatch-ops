@@ -965,9 +965,6 @@ export default function RecurrencesScreen() {
                       </Button>
                     ))}
                   </XStack>
-                  <Button chromeless onPress={() => setVehicleId('')}>
-                    ללא רכב
-                  </Button>
                 </YStack>
                 <YStack flex={1} minWidth={220}>
                   <Paragraph>נהג</Paragraph>
@@ -985,9 +982,6 @@ export default function RecurrencesScreen() {
                         </Button>
                       ))}
                   </XStack>
-                  <Button chromeless onPress={() => setDriverId('')}>
-                    ללא נהג
-                  </Button>
                 </YStack>
               </XStack>
               <XStack gap="$2">
