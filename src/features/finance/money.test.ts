@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { calculateVatAgorot, reversePaidAgorot, tripReceivableAgorot, tripVatAgorot } from './money';
+import {
+  calculateVatAgorot,
+  reversePaidAgorot,
+  tripReceivableAgorot,
+  tripVatAgorot,
+} from './money';
 import type { Trip } from '../calendar/trip';
 
 const trip = (vatRateBasisPoints?: number): Trip => ({
@@ -33,10 +38,12 @@ describe('finance money calculations', () => {
   it('rejects invalid money amounts and VAT rates', () => {
     expect(() => calculateVatAgorot(-1, 1_800)).toThrow();
     expect(() => calculateVatAgorot(1, 10_001)).toThrow();
-    expect(() => tripReceivableAgorot({
-      customerPriceAgorot: Number.MAX_SAFE_INTEGER,
-      vatRateBasisPoints: 10_000,
-    })).toThrow();
+    expect(() =>
+      tripReceivableAgorot({
+        customerPriceAgorot: Number.MAX_SAFE_INTEGER,
+        vatRateBasisPoints: 10_000,
+      }),
+    ).toThrow();
   });
 
   it('reverses a payment from a paid balance without allowing negative balances', () => {

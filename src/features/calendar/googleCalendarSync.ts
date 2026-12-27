@@ -30,25 +30,33 @@ const request = async (url: string, token: string, method: string, body?: unknow
   });
   if (!response.ok) {
     const details = await response.text();
-    throw new Error(`Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`);
+    throw new Error(
+      `Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`,
+    );
   }
   return response.json() as Promise<{ id?: string }>;
 };
 
 const listManagedEvents = async (accessToken: string) => {
-  const events: Array<{ id?: string; extendedProperties?: { private?: Record<string, string> } }> = [];
+  const events: Array<{ id?: string; extendedProperties?: { private?: Record<string, string> } }> =
+    [];
   let pageToken: string | undefined;
   do {
-    const query = new URLSearchParams({ privateExtendedProperty: 'dispatchOps=true', maxResults: '2500' });
+    const query = new URLSearchParams({
+      privateExtendedProperty: 'dispatchOps=true',
+      maxResults: '2500',
+    });
     if (pageToken) query.set('pageToken', pageToken);
     const response = await fetch(`${calendarEventsUrl}?${query.toString()}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!response.ok) {
       const details = await response.text();
-      throw new Error(`Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`);
+      throw new Error(
+        `Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`,
+      );
     }
-    const result = await response.json() as { items?: typeof events; nextPageToken?: string };
+    const result = (await response.json()) as { items?: typeof events; nextPageToken?: string };
     events.push(...(result.items ?? []));
     pageToken = result.nextPageToken;
   } while (pageToken);
@@ -62,14 +70,25 @@ const removeManagedEvent = async (accessToken: string, eventId: string) => {
   });
   if (!response.ok && response.status !== 404) {
     const details = await response.text();
-    throw new Error(`Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`);
+    throw new Error(
+      `Google Calendar request failed (${response.status}): ${details.slice(0, 240)}`,
+    );
   }
 };
 
 export async function syncTripsToGoogleCalendar(accessToken: string) {
   const trips = await getAllTrips();
   const customers = await new Promise<Customer[]>((resolve, reject) => {
-    const unsubscribe = listenCustomers((items) => { unsubscribe(); resolve(items); }, (error) => { unsubscribe(); reject(error); });
+    const unsubscribe = listenCustomers(
+      (items) => {
+        unsubscribe();
+        resolve(items);
+      },
+      (error) => {
+        unsubscribe();
+        reject(error);
+      },
+    );
   });
   const customerNames = new Map(customers.map((customer) => [customer.id, customer.name]));
   let synced = 0;
@@ -82,9 +101,13 @@ export async function syncTripsToGoogleCalendar(accessToken: string) {
         `\u05dc\u05e7\u05d5\u05d7: ${customerNames.get(trip.customerId) ?? trip.customerName ?? '\u05dc\u05e7\u05d5\u05d7 \u05dc\u05d0 \u05d9\u05d3\u05d5\u05e2'}`,
         trip.origin ? `\u05de\u05d5\u05e6\u05d0: ${trip.origin}` : '',
         trip.destination ? `\u05d9\u05e2\u05d3: ${trip.destination}` : '',
-        trip.status === 'cancelled' ? `\u05e1\u05d8\u05d8\u05d5\u05e1: \u05d1\u05d5\u05d8\u05dc\u05d4${trip.cancellationReason ? ` (${trip.cancellationReason})` : ''}` : '',
+        trip.status === 'cancelled'
+          ? `\u05e1\u05d8\u05d8\u05d5\u05e1: \u05d1\u05d5\u05d8\u05dc\u05d4${trip.cancellationReason ? ` (${trip.cancellationReason})` : ''}`
+          : '',
         trip.notes ?? '',
-      ].filter(Boolean).join('\n'),
+      ]
+        .filter(Boolean)
+        .join('\n'),
       ...(trip.origin ? { location: trip.origin } : {}),
       start: { dateTime: trip.startAt.toISOString(), timeZone: 'Asia/Jerusalem' },
       end: { dateTime: trip.endAt.toISOString(), timeZone: 'Asia/Jerusalem' },
@@ -101,7 +124,8 @@ export async function syncTripsToGoogleCalendar(accessToken: string) {
         try {
           await request(calendarEventsUrl, accessToken, 'POST', event);
         } catch (createCause) {
-          if (!(createCause instanceof Error) || !createCause.message.includes('(409)')) throw createCause;
+          if (!(createCause instanceof Error) || !createCause.message.includes('(409)'))
+            throw createCause;
           await request(target, accessToken, 'PATCH', eventPatch);
         }
       }
@@ -117,9 +141,12 @@ export async function syncTripsToGoogleCalendar(accessToken: string) {
     synced += 1;
   }
   const tripIds = new Set(trips.map((trip) => trip.id));
-  const staleEvents = (await listManagedEvents(accessToken)).filter((event) =>
-    event.id && event.extendedProperties?.private?.dispatchOpsTripId &&
-    !tripIds.has(event.extendedProperties.private.dispatchOpsTripId));
+  const staleEvents = (await listManagedEvents(accessToken)).filter(
+    (event) =>
+      event.id &&
+      event.extendedProperties?.private?.dispatchOpsTripId &&
+      !tripIds.has(event.extendedProperties.private.dispatchOpsTripId),
+  );
   for (const event of staleEvents) await removeManagedEvent(accessToken, event.id!);
   return synced;
 }

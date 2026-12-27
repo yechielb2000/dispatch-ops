@@ -12,10 +12,11 @@ export function filterVehicles<T extends SearchableVehicle>(
   selectedStatuses: readonly VehicleStatus[] = [],
 ): T[] {
   const query = searchTerm.trim().toLocaleLowerCase('he-IL');
-  return vehicles.filter((vehicle) =>
-    (!selectedStatuses.length || selectedStatuses.includes(vehicle.status))
-    && (!query
-      || vehicle.name.toLocaleLowerCase('he-IL').includes(query)
-      || vehicle.registrationNumber.toLocaleLowerCase('he-IL').includes(query)),
+  return vehicles.filter(
+    (vehicle) =>
+      (!selectedStatuses.length || selectedStatuses.includes(vehicle.status)) &&
+      (!query ||
+        vehicle.name.toLocaleLowerCase('he-IL').includes(query) ||
+        vehicle.registrationNumber.toLocaleLowerCase('he-IL').includes(query)),
   );
 }

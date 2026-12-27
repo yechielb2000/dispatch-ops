@@ -2,9 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { filterVehicles } from './vehicleSearch';
 
 const vehicles = [
-  { id: '1', name: 'Toyota Corolla', registrationNumber: '12-345-67', status: 'AVAILABLE' as const },
+  {
+    id: '1',
+    name: 'Toyota Corolla',
+    registrationNumber: '12-345-67',
+    status: 'AVAILABLE' as const,
+  },
   { id: '2', name: 'Hyundai Ioniq', registrationNumber: '89-012-34', status: 'IN_USE' as const },
-  { id: '3', name: 'Toyota Yaris', registrationNumber: '56-789-01', status: 'MAINTENANCE' as const },
+  {
+    id: '3',
+    name: 'Toyota Yaris',
+    registrationNumber: '56-789-01',
+    status: 'MAINTENANCE' as const,
+  },
 ];
 
 describe('filterVehicles', () => {
@@ -18,7 +28,10 @@ describe('filterVehicles', () => {
   });
 
   it('filters by multiple statuses and combines status filters with search', () => {
-    expect(filterVehicles(vehicles, '', ['AVAILABLE', 'MAINTENANCE']).map(({ id }) => id)).toEqual(['1', '3']);
+    expect(filterVehicles(vehicles, '', ['AVAILABLE', 'MAINTENANCE']).map(({ id }) => id)).toEqual([
+      '1',
+      '3',
+    ]);
     expect(filterVehicles(vehicles, 'toyota', ['MAINTENANCE']).map(({ id }) => id)).toEqual(['3']);
   });
 

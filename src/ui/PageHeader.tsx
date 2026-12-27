@@ -2,7 +2,15 @@ import type { ReactNode } from 'react';
 import { H1, Paragraph, XStack, YStack } from 'tamagui';
 import { appTheme } from './theme';
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
   return (
     <XStack
       alignItems="center"

@@ -34,13 +34,15 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
 }: DataTableProps<Row, Column>) {
   const data = useMemo(() => [...rows], [rows]);
   const tableColumns = useMemo<ColumnDef<Row, unknown>[]>(
-    () => columns.map((column) => ({
-      id: column.key,
-      accessorFn: (row) => row[column.key],
-      header: column.label,
-      sortingFn: (rowA, rowB, columnId) => compareDataTableValues(rowA.getValue(columnId), rowB.getValue(columnId)),
-      cell: (context) => formatCell(context.getValue(), column),
-    })),
+    () =>
+      columns.map((column) => ({
+        id: column.key,
+        accessorFn: (row) => row[column.key],
+        header: column.label,
+        sortingFn: (rowA, rowB, columnId) =>
+          compareDataTableValues(rowA.getValue(columnId), rowB.getValue(columnId)),
+        cell: (context) => formatCell(context.getValue(), column),
+      })),
     [columns, formatCell],
   );
   const table = useReactTable({
@@ -54,13 +56,14 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
     initialState: { pagination: { pageSize: DATA_TABLE_PAGE_SIZE } },
   });
   const columnWidths = useMemo(
-    () => columns.map((column) => {
-      const longestValue = rows.reduce(
-        (longest, row) => Math.max(longest, formatCell(row[column.key], column).length),
-        column.label.length,
-      );
-      return Math.max(88, Math.min(220, longestValue * 8 + 24));
-    }),
+    () =>
+      columns.map((column) => {
+        const longestValue = rows.reduce(
+          (longest, row) => Math.max(longest, formatCell(row[column.key], column).length),
+          column.label.length,
+        );
+        return Math.max(88, Math.min(220, longestValue * 8 + 24));
+      }),
     [columns, formatCell, rows],
   );
   const tableWidth = columnWidths.reduce((total, width) => total + width, 0);
@@ -71,9 +74,22 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
   return (
     <YStack width="100%" gap="$2">
       <ScrollView horizontal style={{ width: '100%' }} showsHorizontalScrollIndicator>
-        <YStack width={tableWidth} borderWidth={1} borderColor="$gray4" borderRadius="$3" overflow="hidden" direction="rtl">
+        <YStack
+          width={tableWidth}
+          borderWidth={1}
+          borderColor="$gray4"
+          borderRadius="$3"
+          overflow="hidden"
+          direction="rtl"
+        >
           {table.getHeaderGroups().map((headerGroup) => (
-            <XStack key={headerGroup.id} backgroundColor="$gray3" borderBottomWidth={1} borderColor="$gray4" direction="rtl">
+            <XStack
+              key={headerGroup.id}
+              backgroundColor="$gray3"
+              borderBottomWidth={1}
+              borderColor="$gray4"
+              direction="rtl"
+            >
               {headerGroup.headers.map((header) => {
                 const columnIndex = columns.findIndex((column) => column.key === header.column.id);
                 const columnLabel = columns[columnIndex]?.label ?? '';
@@ -82,13 +98,23 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
                   <Pressable
                     key={header.id}
                     accessibilityRole={header.column.getCanSort() ? 'button' : undefined}
-                    accessibilityLabel={header.column.getCanSort() ? `מיון לפי ${columnLabel}` : columnLabel}
+                    accessibilityLabel={
+                      header.column.getCanSort() ? `מיון לפי ${columnLabel}` : columnLabel
+                    }
                     disabled={!header.column.getCanSort()}
                     onPress={() => header.column.toggleSorting()}
-                    style={{ width: columnWidths[columnIndex], minHeight: 48, justifyContent: 'center', paddingHorizontal: 10, borderLeftWidth: 1, borderLeftColor: '#E5E7EB' }}
+                    style={{
+                      width: columnWidths[columnIndex],
+                      minHeight: 48,
+                      justifyContent: 'center',
+                      paddingHorizontal: 10,
+                      borderLeftWidth: 1,
+                      borderLeftColor: '#E5E7EB',
+                    }}
                   >
                     <Paragraph fontWeight="700" textAlign="right">
-                      {flexRender(header.column.columnDef.header, header.getContext())}{sortDirection === 'asc' ? ' ▲' : sortDirection === 'desc' ? ' ▼' : ''}
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      {sortDirection === 'asc' ? ' ▲' : sortDirection === 'desc' ? ' ▼' : ''}
                     </Paragraph>
                   </Pressable>
                 );
@@ -108,8 +134,18 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
                 {row.getVisibleCells().map((cell) => {
                   const columnIndex = columns.findIndex((column) => column.key === cell.column.id);
                   return (
-                    <YStack key={cell.id} width={columnWidths[columnIndex]} minHeight={48} justifyContent="center" paddingHorizontal="$2" borderLeftWidth={1} borderColor="$gray4">
-                      <Paragraph selectable textAlign="right">{flexRender(cell.column.columnDef.cell, cell.getContext())}</Paragraph>
+                    <YStack
+                      key={cell.id}
+                      width={columnWidths[columnIndex]}
+                      minHeight={48}
+                      justifyContent="center"
+                      paddingHorizontal="$2"
+                      borderLeftWidth={1}
+                      borderColor="$gray4"
+                    >
+                      <Paragraph selectable textAlign="right">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </Paragraph>
                     </YStack>
                   );
                 })}
@@ -118,15 +154,29 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
           })}
         </YStack>
       </ScrollView>
-      <XStack alignItems="center" justifyContent="space-between" gap="$2" flexWrap="wrap" direction="rtl">
+      <XStack
+        alignItems="center"
+        justifyContent="space-between"
+        gap="$2"
+        flexWrap="wrap"
+        direction="rtl"
+      >
         <Paragraph color="$gray10" textAlign="right">
           {rows.length === 0
             ? 'אין רשומות'
             : `מציג ${pageIndex * pageSize + 1}–${Math.min((pageIndex + 1) * pageSize, rows.length)} מתוך ${rows.length} · עמוד ${pageIndex + 1} מתוך ${pageCount}`}
         </Paragraph>
         <XStack gap="$2" direction="rtl">
-          <Button size="$2" disabled={!table.getCanPreviousPage()} onPress={() => table.previousPage()}>הקודם</Button>
-          <Button size="$2" disabled={!table.getCanNextPage()} onPress={() => table.nextPage()}>הבא</Button>
+          <Button
+            size="$2"
+            disabled={!table.getCanPreviousPage()}
+            onPress={() => table.previousPage()}
+          >
+            הקודם
+          </Button>
+          <Button size="$2" disabled={!table.getCanNextPage()} onPress={() => table.nextPage()}>
+            הבא
+          </Button>
         </XStack>
       </XStack>
     </YStack>

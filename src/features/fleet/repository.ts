@@ -1,4 +1,14 @@
-import { addDoc, collection, deleteField, doc, onSnapshot, orderBy, query, runTransaction, Timestamp } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  deleteField,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  Timestamp,
+} from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
 export type VehicleStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
@@ -84,18 +94,29 @@ const validateDateOnly = (value: string | undefined, label: string) => {
   if (!value?.trim()) return;
   const date = value.trim();
   const timestamp = Date.parse(`${date}T00:00:00.000Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).toISOString().slice(0, 10) !== date
+  ) {
     throw new Error(`${label} must use a valid YYYY-MM-DD date`);
   }
 };
 
 const validateVehicle = (input: VehicleInput) => {
-  if (!input.name.trim() || !input.registrationNumber.trim()) throw new Error('Vehicle name and registration number are required');
+  if (!input.name.trim() || !input.registrationNumber.trim())
+    throw new Error('Vehicle name and registration number are required');
   if (!vehicleStatuses.includes(input.status)) throw new Error('Vehicle status is invalid');
-  if (input.year !== undefined && (!Number.isSafeInteger(input.year) || input.year < 1900 || input.year > 2200)) {
+  if (
+    input.year !== undefined &&
+    (!Number.isSafeInteger(input.year) || input.year < 1900 || input.year > 2200)
+  ) {
     throw new Error('Vehicle year is invalid');
   }
-  if (input.seatCount !== undefined && (!Number.isSafeInteger(input.seatCount) || input.seatCount < 1)) {
+  if (
+    input.seatCount !== undefined &&
+    (!Number.isSafeInteger(input.seatCount) || input.seatCount < 1)
+  ) {
     throw new Error('Vehicle seat count must be a positive integer');
   }
   validateDateOnly(input.testExpiryDate, 'Vehicle test expiry date');
@@ -106,7 +127,8 @@ const validateDriver = (input: DriverInput) => {
   if (!input.fullName.trim()) throw new Error('Driver name is required');
   if (!driverStatuses.includes(input.status)) throw new Error('Driver status is invalid');
   validateDateOnly(input.licenseExpiryDate, 'Driver license expiry date');
-  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) throw new Error('Driver email is invalid');
+  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim()))
+    throw new Error('Driver email is invalid');
 };
 
 const vehicleFields = (input: VehicleInput) => ({
@@ -137,57 +159,82 @@ const driverFields = (input: DriverInput) => ({
 });
 
 export const listenVehicles = (next: (items: Vehicle[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'vehicles'), orderBy('name')), (snapshot) =>
-    next(snapshot.docs.map((vehicleDoc) => {
-      const data = vehicleDoc.data();
-      const status = vehicleStatuses.find((value) => value === data.status) ?? 'AVAILABLE';
-      return {
-        id: vehicleDoc.id,
-        name: String(data.name ?? ''),
-        registrationNumber: String(data.registrationNumber ?? ''),
-        manufacturer: typeof data.manufacturer === 'string' ? data.manufacturer : undefined,
-        model: typeof data.model === 'string' ? data.model : undefined,
-        year: typeof data.year === 'number' ? data.year : undefined,
-        seatCount: typeof data.seatCount === 'number' ? data.seatCount : undefined,
-        status,
-        condition: (['EXCELLENT', 'GOOD', 'FAIR', 'POOR'] as const).find((value) => value === data.condition) ?? 'GOOD',
-        conditionDescription: typeof data.conditionDescription === 'string' ? data.conditionDescription : undefined,
-        currentDriverId: typeof data.currentDriverId === 'string' ? data.currentDriverId : undefined,
-        testExpiryDate: typeof data.testExpiryDate === 'string' ? data.testExpiryDate : undefined,
-        insuranceExpiryDate: typeof data.insuranceExpiryDate === 'string' ? data.insuranceExpiryDate : undefined,
-        safetyOfficerName: typeof data.safetyOfficerName === 'string' ? data.safetyOfficerName : undefined,
-        safetyOfficerPhone: typeof data.safetyOfficerPhone === 'string' ? data.safetyOfficerPhone : undefined,
-        notes: typeof data.notes === 'string' ? data.notes : undefined,
-      };
-    })),
+  onSnapshot(
+    query(collection(db, 'vehicles'), orderBy('name')),
+    (snapshot) =>
+      next(
+        snapshot.docs.map((vehicleDoc) => {
+          const data = vehicleDoc.data();
+          const status = vehicleStatuses.find((value) => value === data.status) ?? 'AVAILABLE';
+          return {
+            id: vehicleDoc.id,
+            name: String(data.name ?? ''),
+            registrationNumber: String(data.registrationNumber ?? ''),
+            manufacturer: typeof data.manufacturer === 'string' ? data.manufacturer : undefined,
+            model: typeof data.model === 'string' ? data.model : undefined,
+            year: typeof data.year === 'number' ? data.year : undefined,
+            seatCount: typeof data.seatCount === 'number' ? data.seatCount : undefined,
+            status,
+            condition:
+              (['EXCELLENT', 'GOOD', 'FAIR', 'POOR'] as const).find(
+                (value) => value === data.condition,
+              ) ?? 'GOOD',
+            conditionDescription:
+              typeof data.conditionDescription === 'string' ? data.conditionDescription : undefined,
+            currentDriverId:
+              typeof data.currentDriverId === 'string' ? data.currentDriverId : undefined,
+            testExpiryDate:
+              typeof data.testExpiryDate === 'string' ? data.testExpiryDate : undefined,
+            insuranceExpiryDate:
+              typeof data.insuranceExpiryDate === 'string' ? data.insuranceExpiryDate : undefined,
+            safetyOfficerName:
+              typeof data.safetyOfficerName === 'string' ? data.safetyOfficerName : undefined,
+            safetyOfficerPhone:
+              typeof data.safetyOfficerPhone === 'string' ? data.safetyOfficerPhone : undefined,
+            notes: typeof data.notes === 'string' ? data.notes : undefined,
+          };
+        }),
+      ),
     fail,
   );
 
 export const listenDrivers = (next: (items: Driver[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'drivers'), orderBy('fullName')), (snapshot) =>
-    next(snapshot.docs.map((driverDoc) => {
-      const data = driverDoc.data();
-      const status = driverStatuses.find((value) => value === data.status) ?? 'ACTIVE';
-      return {
-        id: driverDoc.id,
-        fullName: String(data.fullName ?? ''),
-        phone: typeof data.phone === 'string' ? data.phone : undefined,
-        email: typeof data.email === 'string' ? data.email : undefined,
-        licenseNumber: typeof data.licenseNumber === 'string' ? data.licenseNumber : undefined,
-        licenseExpiryDate: typeof data.licenseExpiryDate === 'string' ? data.licenseExpiryDate : undefined,
-        notes: typeof data.notes === 'string' ? data.notes : undefined,
-        status,
-        currentAssignmentId: typeof data.currentAssignmentId === 'string' ? data.currentAssignmentId : undefined,
-      };
-    })),
+  onSnapshot(
+    query(collection(db, 'drivers'), orderBy('fullName')),
+    (snapshot) =>
+      next(
+        snapshot.docs.map((driverDoc) => {
+          const data = driverDoc.data();
+          const status = driverStatuses.find((value) => value === data.status) ?? 'ACTIVE';
+          return {
+            id: driverDoc.id,
+            fullName: String(data.fullName ?? ''),
+            phone: typeof data.phone === 'string' ? data.phone : undefined,
+            email: typeof data.email === 'string' ? data.email : undefined,
+            licenseNumber: typeof data.licenseNumber === 'string' ? data.licenseNumber : undefined,
+            licenseExpiryDate:
+              typeof data.licenseExpiryDate === 'string' ? data.licenseExpiryDate : undefined,
+            notes: typeof data.notes === 'string' ? data.notes : undefined,
+            status,
+            currentAssignmentId:
+              typeof data.currentAssignmentId === 'string' ? data.currentAssignmentId : undefined,
+          };
+        }),
+      ),
     fail,
   );
 
 export const createVehicle = async (input: VehicleInput) => {
   validateVehicle(input);
-  if (input.status === 'IN_USE') throw new Error('Vehicle can only be marked in use through handover');
+  if (input.status === 'IN_USE')
+    throw new Error('Vehicle can only be marked in use through handover');
   const now = Timestamp.now();
-  return addDoc(collection(db, 'vehicles'), { ...vehicleFields(input), attachments: [], createdAt: now, updatedAt: now });
+  return addDoc(collection(db, 'vehicles'), {
+    ...vehicleFields(input),
+    attachments: [],
+    createdAt: now,
+    updatedAt: now,
+  });
 };
 
 export const updateVehicle = async (id: string, input: VehicleInput) => {
@@ -201,7 +248,8 @@ export const updateVehicle = async (id: string, input: VehicleInput) => {
     if (input.status === 'IN_USE' && !currentDriverId) {
       throw new Error('Vehicle can only be marked in use through handover');
     }
-    if (currentDriverId && input.status !== 'IN_USE') throw new Error('Vehicle has an open assignment');
+    if (currentDriverId && input.status !== 'IN_USE')
+      throw new Error('Vehicle has an open assignment');
     transaction.update(vehicleRef, { ...vehicleFields(input), updatedAt: Timestamp.now() });
   });
 };
@@ -209,7 +257,11 @@ export const updateVehicle = async (id: string, input: VehicleInput) => {
 export const createDriver = async (input: DriverInput) => {
   validateDriver(input);
   const now = Timestamp.now();
-  return addDoc(collection(db, 'drivers'), { ...driverFields(input), createdAt: now, updatedAt: now });
+  return addDoc(collection(db, 'drivers'), {
+    ...driverFields(input),
+    createdAt: now,
+    updatedAt: now,
+  });
 };
 
 export const updateDriver = async (id: string, input: DriverInput) => {
@@ -226,42 +278,52 @@ export const updateDriver = async (id: string, input: DriverInput) => {
   });
 };
 
-export const listenVehicleAssignments = (next: (items: VehicleAssignment[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'vehicleAssignments'), orderBy('startAt', 'desc')), (snapshot) => {
-    const assignments: VehicleAssignment[] = [];
-    for (const assignmentDoc of snapshot.docs) {
-      const data = assignmentDoc.data();
-      if (!(data.startAt instanceof Timestamp)) {
-        fail(new Error(`Assignment ${assignmentDoc.id} has no valid startAt timestamp`));
-        return;
+export const listenVehicleAssignments = (
+  next: (items: VehicleAssignment[]) => void,
+  fail: (error: Error) => void,
+) =>
+  onSnapshot(
+    query(collection(db, 'vehicleAssignments'), orderBy('startAt', 'desc')),
+    (snapshot) => {
+      const assignments: VehicleAssignment[] = [];
+      for (const assignmentDoc of snapshot.docs) {
+        const data = assignmentDoc.data();
+        if (!(data.startAt instanceof Timestamp)) {
+          fail(new Error(`Assignment ${assignmentDoc.id} has no valid startAt timestamp`));
+          return;
+        }
+        if (data.endAt !== undefined && !(data.endAt instanceof Timestamp)) {
+          fail(new Error(`Assignment ${assignmentDoc.id} has an invalid endAt timestamp`));
+          return;
+        }
+        const status = data.status === 'CLOSED' ? 'CLOSED' : 'OPEN';
+        assignments.push({
+          id: assignmentDoc.id,
+          vehicleId: String(data.vehicleId ?? ''),
+          driverId: String(data.driverId ?? ''),
+          startAt: data.startAt.toDate(),
+          endAt: data.endAt instanceof Timestamp ? data.endAt.toDate() : undefined,
+          startMileage: typeof data.startMileage === 'number' ? data.startMileage : undefined,
+          endMileage: typeof data.endMileage === 'number' ? data.endMileage : undefined,
+          startNotes: typeof data.startNotes === 'string' ? data.startNotes : undefined,
+          endNotes: typeof data.endNotes === 'string' ? data.endNotes : undefined,
+          endCondition: typeof data.endCondition === 'string' ? data.endCondition : undefined,
+          status,
+        });
       }
-      if (data.endAt !== undefined && !(data.endAt instanceof Timestamp)) {
-        fail(new Error(`Assignment ${assignmentDoc.id} has an invalid endAt timestamp`));
-        return;
-      }
-      const status = data.status === 'CLOSED' ? 'CLOSED' : 'OPEN';
-      assignments.push({
-        id: assignmentDoc.id,
-        vehicleId: String(data.vehicleId ?? ''),
-        driverId: String(data.driverId ?? ''),
-        startAt: data.startAt.toDate(),
-        endAt: data.endAt instanceof Timestamp ? data.endAt.toDate() : undefined,
-        startMileage: typeof data.startMileage === 'number' ? data.startMileage : undefined,
-        endMileage: typeof data.endMileage === 'number' ? data.endMileage : undefined,
-        startNotes: typeof data.startNotes === 'string' ? data.startNotes : undefined,
-        endNotes: typeof data.endNotes === 'string' ? data.endNotes : undefined,
-        endCondition: typeof data.endCondition === 'string' ? data.endCondition : undefined,
-        status,
-      });
-    }
-    next(assignments);
-  }, fail);
+      next(assignments);
+    },
+    fail,
+  );
 
 export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
   validateId(input.vehicleId, 'Vehicle');
   validateId(input.driverId, 'Driver');
   if (!Number.isFinite(input.startAt.getTime())) throw new Error('Invalid handover time');
-  if (input.startMileage !== undefined && (!Number.isInteger(input.startMileage) || input.startMileage < 0)) {
+  if (
+    input.startMileage !== undefined &&
+    (!Number.isInteger(input.startMileage) || input.startMileage < 0)
+  ) {
     throw new Error('Start mileage must be a non-negative integer');
   }
 
@@ -282,7 +344,8 @@ export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
       throw new Error('Vehicle is not available');
     }
     if (driverSnapshot.data().status !== 'ACTIVE') throw new Error('Driver is not active');
-    if (driverSnapshot.data().currentAssignmentId) throw new Error('Driver already has an open assignment');
+    if (driverSnapshot.data().currentAssignmentId)
+      throw new Error('Driver already has an open assignment');
 
     transaction.set(assignmentRef, {
       vehicleId: input.vehicleId,
@@ -294,7 +357,11 @@ export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
       createdAt: now,
       updatedAt: now,
     });
-    transaction.update(vehicleRef, { status: 'IN_USE', currentDriverId: input.driverId, updatedAt: now });
+    transaction.update(vehicleRef, {
+      status: 'IN_USE',
+      currentDriverId: input.driverId,
+      updatedAt: now,
+    });
     transaction.update(driverRef, { currentAssignmentId: assignmentRef.id, updatedAt: now });
   });
 
@@ -305,7 +372,10 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
   validateId(id, 'Vehicle assignment');
   if (!Number.isFinite(input.endAt.getTime())) throw new Error('Invalid return time');
   if (!input.endCondition.trim()) throw new Error('Return condition is required');
-  if (input.endMileage !== undefined && (!Number.isInteger(input.endMileage) || input.endMileage < 0)) {
+  if (
+    input.endMileage !== undefined &&
+    (!Number.isInteger(input.endMileage) || input.endMileage < 0)
+  ) {
     throw new Error('End mileage must be a non-negative integer');
   }
 
@@ -317,7 +387,8 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
     if (!assignmentSnapshot.exists()) throw new Error('Assignment does not exist');
     const assignment = assignmentSnapshot.data();
     if (assignment.status !== 'OPEN') throw new Error('Assignment is already closed');
-    if (!(assignment.startAt instanceof Timestamp)) throw new Error('Assignment has no valid handover time');
+    if (!(assignment.startAt instanceof Timestamp))
+      throw new Error('Assignment has no valid handover time');
     if (input.endAt.getTime() <= assignment.startAt.toDate().getTime()) {
       throw new Error('Return time must be after handover time');
     }
@@ -337,10 +408,16 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
     ]);
     if (!vehicleSnapshot.exists()) throw new Error('Assigned vehicle does not exist');
     if (!driverSnapshot.exists()) throw new Error('Assigned driver does not exist');
-    if (vehicleSnapshot.data().currentDriverId && vehicleSnapshot.data().currentDriverId !== assignment.driverId) {
+    if (
+      vehicleSnapshot.data().currentDriverId &&
+      vehicleSnapshot.data().currentDriverId !== assignment.driverId
+    ) {
       throw new Error('Vehicle has a different open assignment');
     }
-    if (driverSnapshot.data().currentAssignmentId && driverSnapshot.data().currentAssignmentId !== id) {
+    if (
+      driverSnapshot.data().currentAssignmentId &&
+      driverSnapshot.data().currentAssignmentId !== id
+    ) {
       throw new Error('Driver has a different open assignment');
     }
 
@@ -355,11 +432,15 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
     const vehicle = vehicleSnapshot.data();
     transaction.update(vehicleRef, {
       ...(vehicle.status === 'IN_USE' ? { status: 'AVAILABLE' } : {}),
-      ...(vehicle.currentDriverId === assignment.driverId ? { currentDriverId: deleteField() } : {}),
+      ...(vehicle.currentDriverId === assignment.driverId
+        ? { currentDriverId: deleteField() }
+        : {}),
       updatedAt: now,
     });
     transaction.update(driverRef, {
-      ...(driverSnapshot.data().currentAssignmentId === id ? { currentAssignmentId: deleteField() } : {}),
+      ...(driverSnapshot.data().currentAssignmentId === id
+        ? { currentAssignmentId: deleteField() }
+        : {}),
       updatedAt: now,
     });
   });

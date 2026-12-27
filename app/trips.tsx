@@ -6,10 +6,20 @@ import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
-import { createTrip, getAllTrips, listenAllTrips, listenTripActivity, NewTrip, TripConflictError } from '../src/features/calendar/repository';
+import {
+  createTrip,
+  getAllTrips,
+  listenAllTrips,
+  listenTripActivity,
+  NewTrip,
+  TripConflictError,
+} from '../src/features/calendar/repository';
 import type { Trip, TripStatus } from '../src/features/calendar/trip';
 import type { TripActivity } from '../src/features/calendar/repository';
-import { findTripAssignmentConflicts, TripAssignmentConflict } from '../src/features/calendar/conflicts';
+import {
+  findTripAssignmentConflicts,
+  TripAssignmentConflict,
+} from '../src/features/calendar/conflicts';
 import { listenCustomers } from '../src/features/customers/repository';
 import type { Customer } from '../src/features/customers/repository';
 import { listenDrivers, listenVehicles } from '../src/features/fleet/repository';
@@ -53,19 +63,29 @@ const fieldLabels: Record<string, string> = {
   notes: 'הערות',
   status: 'סטטוס',
 };
-const israelDateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
-const dateLabel = (key: string) => new Date(`${key}T12:00:00.000Z`)
-  .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const israelDateKey = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
+const dateLabel = (key: string) =>
+  new Date(`${key}T12:00:00.000Z`).toLocaleDateString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 const addDays = (date: string, days: number) => {
   const value = new Date(`${date}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
 const duplicateSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך תקין לשכפול').refine((value) => {
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-  }, 'יש לבחור תאריך תקין לשכפול'),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך תקין לשכפול')
+    .refine((value) => {
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    }, 'יש לבחור תאריך תקין לשכפול'),
 });
 type DuplicateValues = z.infer<typeof duplicateSchema>;
 
@@ -92,9 +112,15 @@ export default function TripsScreen() {
     resolver: zodResolver(duplicateSchema),
     defaultValues: { date: '' },
   });
-  const { handleSubmit: handleDuplicateSubmit, reset: resetDuplicateForm, setValue: setDuplicateValue, watch: watchDuplicate } = duplicateForm;
+  const {
+    handleSubmit: handleDuplicateSubmit,
+    reset: resetDuplicateForm,
+    setValue: setDuplicateValue,
+    watch: watchDuplicate,
+  } = duplicateForm;
   const duplicateDate = watchDuplicate('date');
-  const setDuplicateDate = (value: string) => setDuplicateValue('date', value, { shouldDirty: true });
+  const setDuplicateDate = (value: string) =>
+    setDuplicateValue('date', value, { shouldDirty: true });
   const [conflicts, setConflicts] = useState<TripAssignmentConflict[]>([]);
   const [conflictNotice, setConflictNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -104,17 +130,25 @@ export default function TripsScreen() {
 
   useEffect(() => {
     if (!user) return;
-    const stopTrips = listenAllTrips((items) => {
-      setTrips(items);
-      setLoadingTrips(false);
-    }, (cause) => {
-      setError(cause.message);
-      setLoadingTrips(false);
-    });
+    const stopTrips = listenAllTrips(
+      (items) => {
+        setTrips(items);
+        setLoadingTrips(false);
+      },
+      (cause) => {
+        setError(cause.message);
+        setLoadingTrips(false);
+      },
+    );
     const stopCustomers = listenCustomers(setCustomers, (cause) => setError(cause.message));
     const stopDrivers = listenDrivers(setDrivers, (cause) => setError(cause.message));
     const stopVehicles = listenVehicles(setVehicles, (cause) => setError(cause.message));
-    return () => { stopTrips(); stopCustomers(); stopDrivers(); stopVehicles(); };
+    return () => {
+      stopTrips();
+      stopCustomers();
+      stopDrivers();
+      stopVehicles();
+    };
   }, [user]);
 
   useEffect(() => {
@@ -147,18 +181,37 @@ export default function TripsScreen() {
       const customerName = customer?.name ?? trip.customerName ?? '';
       const driverName = driver?.fullName ?? '';
       const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
-      const searchable = `${trip.title} ${customerName} ${trip.origin ?? ''} ${trip.destination ?? ''}`.toLocaleLowerCase('he-IL');
+      const searchable =
+        `${trip.title} ${customerName} ${trip.origin ?? ''} ${trip.destination ?? ''}`.toLocaleLowerCase(
+          'he-IL',
+        );
       const date = israelDateKey(trip.startAt);
-      return (!search || searchable.includes(search)) &&
+      return (
+        (!search || searchable.includes(search)) &&
         (!customerSearch || customerName.toLocaleLowerCase('he-IL').includes(customerSearch)) &&
         (!driverSearch || driverName.toLocaleLowerCase('he-IL').includes(driverSearch)) &&
         (!vehicleSearch || vehicleName.toLocaleLowerCase('he-IL').includes(vehicleSearch)) &&
         (!startDateFilter || date >= startDateFilter) &&
         (!endDateFilter || date <= endDateFilter) &&
         (statusFilter === 'all' || trip.status === statusFilter) &&
-        (seriesFilter === 'all' || (seriesFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId));
+        (seriesFilter === 'all' ||
+          (seriesFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId))
+      );
     });
-  }, [customers, driverFilter, drivers, endDateFilter, query, seriesFilter, startDateFilter, statusFilter, trips, vehicleFilter, vehicles, customerFilter]);
+  }, [
+    customers,
+    driverFilter,
+    drivers,
+    endDateFilter,
+    query,
+    seriesFilter,
+    startDateFilter,
+    statusFilter,
+    trips,
+    vehicleFilter,
+    vehicles,
+    customerFilter,
+  ]);
 
   const beginDuplicate = (trip: Trip) => {
     setDuplicateTarget(trip);
@@ -188,12 +241,16 @@ export default function TripsScreen() {
       ...(duplicateTarget.origin ? { origin: duplicateTarget.origin } : {}),
       ...(duplicateTarget.destination ? { destination: duplicateTarget.destination } : {}),
       startAt,
-      endAt: new Date(startAt.getTime() + duplicateTarget.endAt.getTime() - duplicateTarget.startAt.getTime()),
+      endAt: new Date(
+        startAt.getTime() + duplicateTarget.endAt.getTime() - duplicateTarget.startAt.getTime(),
+      ),
       ...(duplicateTarget.driverId ? { driverId: duplicateTarget.driverId } : {}),
       ...(duplicateTarget.vehicleId ? { vehicleId: duplicateTarget.vehicleId } : {}),
       customerPriceAgorot: duplicateTarget.customerPriceAgorot,
       driverCostAgorot: duplicateTarget.driverCostAgorot,
-      ...(duplicateTarget.vatRateBasisPoints === undefined ? {} : { vatRateBasisPoints: duplicateTarget.vatRateBasisPoints }),
+      ...(duplicateTarget.vatRateBasisPoints === undefined
+        ? {}
+        : { vatRateBasisPoints: duplicateTarget.vatRateBasisPoints }),
       ...(duplicateTarget.notes ? { notes: duplicateTarget.notes } : {}),
     };
     setSaving(true);
@@ -203,7 +260,9 @@ export default function TripsScreen() {
       const found = findTripAssignmentConflicts(knownTrips, tripData);
       setConflicts(found);
       if (found.length > 0 && !allowConflicts) {
-        setConflictNotice('נמצאה חפיפה ברכב או בנהג. אפשר לבחור תאריך אחר או לאשר את השכפול במפורש.');
+        setConflictNotice(
+          'נמצאה חפיפה ברכב או בנהג. אפשר לבחור תאריך אחר או לאשר את השכפול במפורש.',
+        );
         return;
       }
       await createTrip(tripData, { knownTrips, allowConflicts });
@@ -221,10 +280,15 @@ export default function TripsScreen() {
       setSaving(false);
     }
   };
-  const saveDuplicate = (allowConflicts = false) => handleDuplicateSubmit(
-    (values) => persistDuplicate(values, allowConflicts),
-    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבחור תאריך תקין לשכפול'),
-  )();
+  const saveDuplicate = (allowConflicts = false) =>
+    handleDuplicateSubmit(
+      (values) => persistDuplicate(values, allowConflicts),
+      (validationErrors) =>
+        setError(
+          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
+            'יש לבחור תאריך תקין לשכפול',
+        ),
+    )();
 
   const activityText = (item: TripActivity) => {
     if (item.action === 'status_changed' && item.fromStatus && item.toStatus) {
@@ -235,7 +299,13 @@ export default function TripsScreen() {
   };
 
   if (!firebaseConfigured || loading || !user) {
-    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+    return (
+      <YStack flex={1} alignItems="center" justifyContent="center">
+        <Paragraph>
+          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+        </Paragraph>
+      </YStack>
+    );
   }
 
   return (
@@ -247,32 +317,81 @@ export default function TripsScreen() {
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
             <H2>חיפוש וסינון</H2>
-            <RtlInput value={query} onChangeText={setQuery} placeholder="חיפוש נסיעה, לקוח, מוצא או יעד" />
+            <RtlInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="חיפוש נסיעה, לקוח, מוצא או יעד"
+            />
             <XStack flexWrap="wrap" gap="$2">
-              <RtlInput flex={1} minWidth={160} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
-              <RtlInput flex={1} minWidth={160} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
-              <RtlInput flex={1} minWidth={160} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב" />
+              <RtlInput
+                flex={1}
+                minWidth={160}
+                value={customerFilter}
+                onChangeText={setCustomerFilter}
+                placeholder="לקוח"
+              />
+              <RtlInput
+                flex={1}
+                minWidth={160}
+                value={driverFilter}
+                onChangeText={setDriverFilter}
+                placeholder="נהג"
+              />
+              <RtlInput
+                flex={1}
+                minWidth={160}
+                value={vehicleFilter}
+                onChangeText={setVehicleFilter}
+                placeholder="רכב"
+              />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
               <DateRangePicker
                 startDate={startDateFilter}
                 endDate={endDateFilter}
-                onChange={(start, end) => { setStartDateFilter(start); setEndDateFilter(end); }}
-                onClear={() => { setStartDateFilter(''); setEndDateFilter(''); }}
+                onChange={(start, end) => {
+                  setStartDateFilter(start);
+                  setEndDateFilter(end);
+                }}
+                onClear={() => {
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                }}
               />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              {(['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'] as StatusFilter[]).map((value) =>
-                <Button key={value} size="$2" theme={statusFilter === value ? 'blue' : 'alt1'} onPress={() => setStatusFilter(value)}>
+              {(
+                [
+                  'all',
+                  'planned',
+                  'confirmed',
+                  'in_progress',
+                  'completed',
+                  'cancelled',
+                ] as StatusFilter[]
+              ).map((value) => (
+                <Button
+                  key={value}
+                  size="$2"
+                  theme={statusFilter === value ? 'blue' : 'alt1'}
+                  onPress={() => setStatusFilter(value)}
+                >
                   {value === 'all' ? 'כל הסטטוסים' : statusLabels[value]}
-                </Button>,
-              )}
+                </Button>
+              ))}
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              {(['all', 'manual', 'recurring'] as Array<'all' | 'manual' | 'recurring'>).map((value) =>
-                <Button key={value} size="$2" theme={seriesFilter === value ? 'blue' : 'alt1'} onPress={() => setSeriesFilter(value)}>
-                  {value === 'all' ? 'כל הסוגים' : value === 'manual' ? 'ידניות' : 'חוזרות'}
-                </Button>,
+              {(['all', 'manual', 'recurring'] as Array<'all' | 'manual' | 'recurring'>).map(
+                (value) => (
+                  <Button
+                    key={value}
+                    size="$2"
+                    theme={seriesFilter === value ? 'blue' : 'alt1'}
+                    onPress={() => setSeriesFilter(value)}
+                  >
+                    {value === 'all' ? 'כל הסוגים' : value === 'manual' ? 'ידניות' : 'חוזרות'}
+                  </Button>
+                ),
               )}
             </XStack>
           </Card>
@@ -281,72 +400,212 @@ export default function TripsScreen() {
               <H2>תוצאות ({visibleTrips.length})</H2>
               {loadingTrips ? <Paragraph>טוען…</Paragraph> : null}
             </XStack>
-            {visibleTrips.length === 0 && !loadingTrips
-              ? <Paragraph color="$gray10">לא נמצאו נסיעות מתאימות</Paragraph>
-              : visibleTrips.map((trip) => (
-                <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4" onPress={() => setSelectedTrip(trip)}>
+            {visibleTrips.length === 0 && !loadingTrips ? (
+              <Paragraph color="$gray10">לא נמצאו נסיעות מתאימות</Paragraph>
+            ) : (
+              visibleTrips.map((trip) => (
+                <XStack
+                  key={trip.id}
+                  justifyContent="space-between"
+                  alignItems="center"
+                  flexWrap="wrap"
+                  gap="$2"
+                  padding="$3"
+                  borderBottomWidth={1}
+                  borderColor="$gray4"
+                  onPress={() => setSelectedTrip(trip)}
+                >
                   <YStack flex={1} minWidth={200}>
                     <Paragraph fontWeight="700">{trip.title}</Paragraph>
-                    <Paragraph color="$gray10">{customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName ?? 'לקוח לא ידוע'} · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}</Paragraph>
+                    <Paragraph color="$gray10">
+                      {customers.find((item) => item.id === trip.customerId)?.name ??
+                        trip.customerName ??
+                        'לקוח לא ידוע'}{' '}
+                      · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}
+                    </Paragraph>
                   </YStack>
-                  <Paragraph>{trip.startAt.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })}</Paragraph>
+                  <Paragraph>
+                    {trip.startAt.toLocaleTimeString('he-IL', {
+                      timeZone: 'Asia/Jerusalem',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Paragraph>
                 </XStack>
-              ))}
+              ))
+            )}
           </Card>
         </YStack>
       </ScrollView>
 
-      <Modal visible={Boolean(selectedTrip)} transparent animationType="fade" onRequestClose={() => setSelectedTrip(null)}>
-        {selectedTrip ? <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
-          <ScrollView style={{ width: '100%', maxWidth: 620, maxHeight: '92%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <Card elevate padding="$4" gap="$3" width="100%">
-              <XStack justifyContent="space-between" alignItems="center">
-                <H2>פרטי נסיעה והיסטוריה</H2>
-                <Button chromeless onPress={() => setSelectedTrip(null)}>סגירה</Button>
-              </XStack>
-              <H2>{selectedTrip.title}</H2>
-              <Paragraph>{customers.find((item) => item.id === selectedTrip.customerId)?.name ?? selectedTrip.customerName ?? 'לקוח לא ידוע'} · {statusLabels[selectedTrip.status]}</Paragraph>
-              <Paragraph>{dateLabel(israelDateKey(selectedTrip.startAt))} · {selectedTrip.startAt.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' })}</Paragraph>
-              {selectedTrip.driverId ? <Paragraph>נהג: {drivers.find((driver) => driver.id === selectedTrip.driverId)?.fullName ?? 'לא ידוע'}</Paragraph> : null}
-              {selectedTrip.vehicleId ? <Paragraph>רכב: {vehicles.find((vehicle) => vehicle.id === selectedTrip.vehicleId)?.name ?? 'לא ידוע'}</Paragraph> : null}
-              <Paragraph>מחיר: {ils(selectedTrip.customerPriceAgorot)} · עלות נהג: {ils(selectedTrip.driverCostAgorot)}</Paragraph>
-              <XStack flexWrap="wrap" gap="$2">
-                <Button onPress={() => { beginDuplicate(selectedTrip); setSelectedTrip(null); }}>שכפול לתאריך אחר</Button>
-                <Button onPress={() => { setSelectedTrip(null); router.push('/'); }}>לוח שנה</Button>
-              </XStack>
-              <H2>היסטוריית שינויים</H2>
-              {activity.length === 0
-                ? <Paragraph color="$gray10">אין היסטוריה זמינה לנסיעה</Paragraph>
-                : activity.map((item) => (
-                  <YStack key={item.id} gap="$1" padding="$2" borderBottomWidth={1} borderColor="$gray4">
-                    <Paragraph fontWeight="700">{activityText(item)}</Paragraph>
-                    <Paragraph color="$gray10">{item.occurredAt.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}</Paragraph>
-                    {item.cancellationReason ? <Paragraph>סיבת ביטול: {item.cancellationReason}</Paragraph> : null}
-                  </YStack>
-                ))}
-            </Card>
-          </ScrollView>
-        </YStack> : null}
+      <Modal
+        visible={Boolean(selectedTrip)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedTrip(null)}
+      >
+        {selectedTrip ? (
+          <YStack
+            flex={1}
+            backgroundColor="rgba(15,23,42,0.48)"
+            alignItems="center"
+            justifyContent="center"
+            padding="$3"
+          >
+            <ScrollView
+              style={{ width: '100%', maxWidth: 620, maxHeight: '92%' }}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            >
+              <Card elevate padding="$4" gap="$3" width="100%">
+                <XStack justifyContent="space-between" alignItems="center">
+                  <H2>פרטי נסיעה והיסטוריה</H2>
+                  <Button chromeless onPress={() => setSelectedTrip(null)}>
+                    סגירה
+                  </Button>
+                </XStack>
+                <H2>{selectedTrip.title}</H2>
+                <Paragraph>
+                  {customers.find((item) => item.id === selectedTrip.customerId)?.name ??
+                    selectedTrip.customerName ??
+                    'לקוח לא ידוע'}{' '}
+                  · {statusLabels[selectedTrip.status]}
+                </Paragraph>
+                <Paragraph>
+                  {dateLabel(israelDateKey(selectedTrip.startAt))} ·{' '}
+                  {selectedTrip.startAt.toLocaleTimeString('he-IL', {
+                    timeZone: 'Asia/Jerusalem',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Paragraph>
+                {selectedTrip.driverId ? (
+                  <Paragraph>
+                    נהג:{' '}
+                    {drivers.find((driver) => driver.id === selectedTrip.driverId)?.fullName ??
+                      'לא ידוע'}
+                  </Paragraph>
+                ) : null}
+                {selectedTrip.vehicleId ? (
+                  <Paragraph>
+                    רכב:{' '}
+                    {vehicles.find((vehicle) => vehicle.id === selectedTrip.vehicleId)?.name ??
+                      'לא ידוע'}
+                  </Paragraph>
+                ) : null}
+                <Paragraph>
+                  מחיר: {ils(selectedTrip.customerPriceAgorot)} · עלות נהג:{' '}
+                  {ils(selectedTrip.driverCostAgorot)}
+                </Paragraph>
+                <XStack flexWrap="wrap" gap="$2">
+                  <Button
+                    onPress={() => {
+                      beginDuplicate(selectedTrip);
+                      setSelectedTrip(null);
+                    }}
+                  >
+                    שכפול לתאריך אחר
+                  </Button>
+                  <Button
+                    onPress={() => {
+                      setSelectedTrip(null);
+                      router.push('/');
+                    }}
+                  >
+                    לוח שנה
+                  </Button>
+                </XStack>
+                <H2>היסטוריית שינויים</H2>
+                {activity.length === 0 ? (
+                  <Paragraph color="$gray10">אין היסטוריה זמינה לנסיעה</Paragraph>
+                ) : (
+                  activity.map((item) => (
+                    <YStack
+                      key={item.id}
+                      gap="$1"
+                      padding="$2"
+                      borderBottomWidth={1}
+                      borderColor="$gray4"
+                    >
+                      <Paragraph fontWeight="700">{activityText(item)}</Paragraph>
+                      <Paragraph color="$gray10">
+                        {item.occurredAt.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}
+                      </Paragraph>
+                      {item.cancellationReason ? (
+                        <Paragraph>סיבת ביטול: {item.cancellationReason}</Paragraph>
+                      ) : null}
+                    </YStack>
+                  ))
+                )}
+              </Card>
+            </ScrollView>
+          </YStack>
+        ) : null}
       </Modal>
 
-      <Modal visible={Boolean(duplicateTarget)} transparent animationType="fade" onRequestClose={() => setDuplicateTarget(null)}>
-        {duplicateTarget ? <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
-          <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
-            <H2>שכפול נסיעה</H2>
-            <Paragraph>{duplicateTarget.title} · {customers.find((item) => item.id === duplicateTarget.customerId)?.name ?? duplicateTarget.customerName ?? 'לקוח לא ידוע'}</Paragraph>
-            <Paragraph>התאריך החדש (השעות והמחירים יועתקו)</Paragraph>
-            <RtlInput value={duplicateDate} onChangeText={(value) => { setDuplicateDate(value); setConflicts([]); setConflictNotice(''); }} placeholder="YYYY-MM-DD" />
-            {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}
-            {conflicts.map((item) => <Paragraph key={`${item.trip.id}-${item.vehicleConflict}-${item.driverConflict}`}>{item.trip.title}: {item.vehicleConflict ? 'הרכב תפוס' : ''}{item.vehicleConflict && item.driverConflict ? ' · ' : ''}{item.driverConflict ? 'הנהג משובץ' : ''}</Paragraph>)}
-            {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-            <XStack flexWrap="wrap" gap="$2">
-              {conflicts.length > 0
-                ? <Button theme="blue" onPress={() => saveDuplicate(true)} disabled={saving}>{saving ? 'שומר…' : 'אישור שכפול למרות החפיפה'}</Button>
-                : <Button theme="blue" onPress={() => saveDuplicate(false)} disabled={saving}>{saving ? 'בודק ושומר…' : 'שמירת העותק'}</Button>}
-              <Button onPress={() => { setDuplicateTarget(null); setConflicts([]); setConflictNotice(''); }}>ביטול</Button>
-            </XStack>
-          </Card>
-        </YStack> : null}
+      <Modal
+        visible={Boolean(duplicateTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDuplicateTarget(null)}
+      >
+        {duplicateTarget ? (
+          <YStack
+            flex={1}
+            backgroundColor="rgba(15,23,42,0.48)"
+            alignItems="center"
+            justifyContent="center"
+            padding="$3"
+          >
+            <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
+              <H2>שכפול נסיעה</H2>
+              <Paragraph>
+                {duplicateTarget.title} ·{' '}
+                {customers.find((item) => item.id === duplicateTarget.customerId)?.name ??
+                  duplicateTarget.customerName ??
+                  'לקוח לא ידוע'}
+              </Paragraph>
+              <Paragraph>התאריך החדש (השעות והמחירים יועתקו)</Paragraph>
+              <RtlInput
+                value={duplicateDate}
+                onChangeText={(value) => {
+                  setDuplicateDate(value);
+                  setConflicts([]);
+                  setConflictNotice('');
+                }}
+                placeholder="YYYY-MM-DD"
+              />
+              {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}
+              {conflicts.map((item) => (
+                <Paragraph key={`${item.trip.id}-${item.vehicleConflict}-${item.driverConflict}`}>
+                  {item.trip.title}: {item.vehicleConflict ? 'הרכב תפוס' : ''}
+                  {item.vehicleConflict && item.driverConflict ? ' · ' : ''}
+                  {item.driverConflict ? 'הנהג משובץ' : ''}
+                </Paragraph>
+              ))}
+              {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
+              <XStack flexWrap="wrap" gap="$2">
+                {conflicts.length > 0 ? (
+                  <Button theme="blue" onPress={() => saveDuplicate(true)} disabled={saving}>
+                    {saving ? 'שומר…' : 'אישור שכפול למרות החפיפה'}
+                  </Button>
+                ) : (
+                  <Button theme="blue" onPress={() => saveDuplicate(false)} disabled={saving}>
+                    {saving ? 'בודק ושומר…' : 'שמירת העותק'}
+                  </Button>
+                )}
+                <Button
+                  onPress={() => {
+                    setDuplicateTarget(null);
+                    setConflicts([]);
+                    setConflictNotice('');
+                  }}
+                >
+                  ביטול
+                </Button>
+              </XStack>
+            </Card>
+          </YStack>
+        ) : null}
       </Modal>
     </YStack>
   );

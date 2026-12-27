@@ -1,4 +1,13 @@
-import { collection, doc, onSnapshot, orderBy, query, runTransaction, Timestamp, where } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  Timestamp,
+  where,
+} from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { reversePaidAgorot, tripReceivableAgorot } from '../finance/money';
 import type { TripPaymentStatus } from '../calendar/trip';
@@ -52,9 +61,14 @@ export const createPaymentId = () => doc(collection(db, 'payments')).id;
 const isSafeAgorot = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-const paidAmountFromTrip = (trip: Record<string, unknown>, field: 'customerPaidAgorot' | 'driverPaidAgorot', legacyTotal: number) => {
+const paidAmountFromTrip = (
+  trip: Record<string, unknown>,
+  field: 'customerPaidAgorot' | 'driverPaidAgorot',
+  legacyTotal: number,
+) => {
   const amount = trip[field];
-  if (amount === undefined) return field === 'customerPaidAgorot' && trip.paymentStatus === 'paid' ? legacyTotal : 0;
+  if (amount === undefined)
+    return field === 'customerPaidAgorot' && trip.paymentStatus === 'paid' ? legacyTotal : 0;
   if (!isSafeAgorot(amount)) throw new Error(`Trip has an invalid ${field} balance`);
   return amount;
 };
@@ -69,15 +83,21 @@ const isPaymentDirection = (value: unknown): value is PaymentDirection =>
 const isPaymentMethod = (value: unknown): value is PaymentMethod =>
   value === 'BANK_TRANSFER' || value === 'CHECK' || value === 'CASH' || value === 'OTHER';
 
-export const createTripPayment = async (input: CreatePaymentInput, approvedOverpaymentAgorot = 0) => {
+export const createTripPayment = async (
+  input: CreatePaymentInput,
+  approvedOverpaymentAgorot = 0,
+) => {
   if (!input.paymentId || input.paymentId.includes('/')) throw new Error('Payment ID is invalid');
   if (!isSafeAgorot(input.amountAgorot) || input.amountAgorot === 0) {
     throw new Error('Payment amount must be a positive integer in agorot');
   }
   if (!Number.isFinite(input.paymentDate.getTime())) throw new Error('Payment date is invalid');
-  if (!isSafeAgorot(approvedOverpaymentAgorot)) throw new Error('Overpayment approval must be a non-negative integer amount');
-  if (!['RECEIVABLE', 'PAYABLE'].includes(input.direction)) throw new Error('Payment direction is invalid');
-  if (!['BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER'].includes(input.method)) throw new Error('Payment method is invalid');
+  if (!isSafeAgorot(approvedOverpaymentAgorot))
+    throw new Error('Overpayment approval must be a non-negative integer amount');
+  if (!['RECEIVABLE', 'PAYABLE'].includes(input.direction))
+    throw new Error('Payment direction is invalid');
+  if (!['BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER'].includes(input.method))
+    throw new Error('Payment method is invalid');
 
   const tripRef = doc(db, 'trips', input.tripId);
   const paymentRef = doc(db, 'payments', input.paymentId);
@@ -91,8 +111,14 @@ export const createTripPayment = async (input: CreatePaymentInput, approvedOverp
     const customerPrice = trip.customerPriceAgorot;
     const driverCost = trip.driverCostAgorot;
     const vatRateBasisPoints = trip.vatRateBasisPoints;
-    if (!isSafeAgorot(customerPrice) || !isSafeAgorot(driverCost)) throw new Error('Trip has invalid financial amounts');
-    if (vatRateBasisPoints !== undefined && (!Number.isSafeInteger(vatRateBasisPoints) || vatRateBasisPoints < 0 || vatRateBasisPoints > 10_000)) {
+    if (!isSafeAgorot(customerPrice) || !isSafeAgorot(driverCost))
+      throw new Error('Trip has invalid financial amounts');
+    if (
+      vatRateBasisPoints !== undefined &&
+      (!Number.isSafeInteger(vatRateBasisPoints) ||
+        vatRateBasisPoints < 0 ||
+        vatRateBasisPoints > 10_000)
+    ) {
       throw new Error('Trip has an invalid VAT rate');
     }
     const receivableTotal = tripReceivableAgorot({
@@ -122,7 +148,8 @@ export const createTripPayment = async (input: CreatePaymentInput, approvedOverp
         existing.referenceNumber !== (input.referenceNumber?.trim() || undefined) ||
         existing.notes !== (input.notes?.trim() || undefined) ||
         !(existing.createdAt instanceof Timestamp)
-      ) throw new PaymentIdempotencyConflictError();
+      )
+        throw new PaymentIdempotencyConflictError();
 
       return {
         payment: {
@@ -202,7 +229,8 @@ export class PaymentReversalError extends Error {
 }
 
 export const reverseTripPayment = async (paymentId: string) => {
-  if (!paymentId || paymentId.includes('/')) throw new PaymentReversalError('Payment ID is invalid');
+  if (!paymentId || paymentId.includes('/'))
+    throw new PaymentReversalError('Payment ID is invalid');
   const originalRef = doc(db, 'payments', paymentId);
   const reversalRef = doc(db, 'payments', `REV_${paymentId}`);
   const now = Timestamp.now();
@@ -218,7 +246,8 @@ export const reverseTripPayment = async (paymentId: string) => {
       original.amountAgorot === 0 ||
       original.currency !== 'ILS' ||
       !isPaymentMethod(original.method)
-    ) throw new PaymentReversalError('Only a valid original payment can be reversed');
+    )
+      throw new PaymentReversalError('Only a valid original payment can be reversed');
 
     const tripRef = doc(db, 'trips', original.tripId);
     const [tripSnapshot, existingReversalSnapshot] = await Promise.all([
@@ -234,7 +263,8 @@ export const reverseTripPayment = async (paymentId: string) => {
       !isSafeAgorot(customerPrice) ||
       !isSafeAgorot(driverCost) ||
       (vatRate !== undefined && (!Number.isSafeInteger(vatRate) || vatRate < 0 || vatRate > 10_000))
-    ) throw new PaymentReversalError('Trip has invalid financial amounts');
+    )
+      throw new PaymentReversalError('Trip has invalid financial amounts');
     const customerDue = tripReceivableAgorot({
       customerPriceAgorot: customerPrice,
       vatRateBasisPoints: typeof vatRate === 'number' ? vatRate : undefined,
@@ -302,7 +332,11 @@ export const reverseTripPayment = async (paymentId: string) => {
   });
 };
 
-const paymentFromData = (id: string, data: Record<string, unknown>, expectedTripId?: string): Payment => {
+const paymentFromData = (
+  id: string,
+  data: Record<string, unknown>,
+  expectedTripId?: string,
+): Payment => {
   const kind = data.kind === undefined ? 'PAYMENT' : data.kind;
   if (
     typeof data.tripId !== 'string' ||
@@ -319,12 +353,14 @@ const paymentFromData = (id: string, data: Record<string, unknown>, expectedTrip
     !(data.createdAt instanceof Timestamp) ||
     (data.referenceNumber !== undefined && typeof data.referenceNumber !== 'string') ||
     (data.notes !== undefined && typeof data.notes !== 'string')
-  ) throw new Error(`Payment ${id} has invalid data`);
+  )
+    throw new Error(`Payment ${id} has invalid data`);
   return {
     id,
     tripId: data.tripId,
     kind,
-    reversalOfPaymentId: typeof data.reversalOfPaymentId === 'string' ? data.reversalOfPaymentId : undefined,
+    reversalOfPaymentId:
+      typeof data.reversalOfPaymentId === 'string' ? data.reversalOfPaymentId : undefined,
     direction: data.direction,
     amountAgorot: data.amountAgorot,
     currency: data.currency,
@@ -336,27 +372,46 @@ const paymentFromData = (id: string, data: Record<string, unknown>, expectedTrip
   };
 };
 
-export const listenTripPayments = (tripId: string, next: (payments: Payment[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'payments'), where('tripId', '==', tripId)), (snapshot) => {
-    try {
-      next(snapshot.docs.map((paymentDoc) => paymentFromData(paymentDoc.id, paymentDoc.data(), tripId))
-        .sort((left, right) => right.paymentDate.getTime() - left.paymentDate.getTime()));
-    } catch (cause) {
-      fail(cause instanceof Error ? cause : new Error('Payment data is invalid'));
-    }
-  }, fail);
+export const listenTripPayments = (
+  tripId: string,
+  next: (payments: Payment[]) => void,
+  fail: (error: Error) => void,
+) =>
+  onSnapshot(
+    query(collection(db, 'payments'), where('tripId', '==', tripId)),
+    (snapshot) => {
+      try {
+        next(
+          snapshot.docs
+            .map((paymentDoc) => paymentFromData(paymentDoc.id, paymentDoc.data(), tripId))
+            .sort((left, right) => right.paymentDate.getTime() - left.paymentDate.getTime()),
+        );
+      } catch (cause) {
+        fail(cause instanceof Error ? cause : new Error('Payment data is invalid'));
+      }
+    },
+    fail,
+  );
 
-export const listenPaymentsBetween = (from: Date, to: Date, next: (payments: Payment[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(
-    collection(db, 'payments'),
-    where('paymentDate', '>=', Timestamp.fromDate(from)),
-    where('paymentDate', '<', Timestamp.fromDate(to)),
-    orderBy('paymentDate', 'desc'),
-  ), (snapshot) => {
-    try {
-      next(snapshot.docs.map((paymentDoc) => paymentFromData(paymentDoc.id, paymentDoc.data())));
-    } catch (cause) {
-      fail(cause instanceof Error ? cause : new Error('Payment data is invalid'));
-    }
-  }, fail);
-
+export const listenPaymentsBetween = (
+  from: Date,
+  to: Date,
+  next: (payments: Payment[]) => void,
+  fail: (error: Error) => void,
+) =>
+  onSnapshot(
+    query(
+      collection(db, 'payments'),
+      where('paymentDate', '>=', Timestamp.fromDate(from)),
+      where('paymentDate', '<', Timestamp.fromDate(to)),
+      orderBy('paymentDate', 'desc'),
+    ),
+    (snapshot) => {
+      try {
+        next(snapshot.docs.map((paymentDoc) => paymentFromData(paymentDoc.id, paymentDoc.data())));
+      } catch (cause) {
+        fail(cause instanceof Error ? cause : new Error('Payment data is invalid'));
+      }
+    },
+    fail,
+  );

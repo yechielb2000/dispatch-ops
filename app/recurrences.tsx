@@ -6,9 +6,22 @@ import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
-import { editTrip, getTripsBetween, getTripsForSeries, updateTripStatus } from '../src/features/calendar/repository';
-import { generateOccurrenceDates, RecurrenceFrequency, SeriesEditScope, TripSeries } from '../src/features/calendar/recurrence';
-import { findTripAssignmentConflicts, TripAssignmentConflict } from '../src/features/calendar/conflicts';
+import {
+  editTrip,
+  getTripsBetween,
+  getTripsForSeries,
+  updateTripStatus,
+} from '../src/features/calendar/repository';
+import {
+  generateOccurrenceDates,
+  RecurrenceFrequency,
+  SeriesEditScope,
+  TripSeries,
+} from '../src/features/calendar/recurrence';
+import {
+  findTripAssignmentConflicts,
+  TripAssignmentConflict,
+} from '../src/features/calendar/conflicts';
 import {
   createTripSeries,
   createTripSeriesId,
@@ -38,42 +51,68 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 
-const dateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש להזין תאריך תקין').refine((value) => {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}, 'יש להזין תאריך תקין');
-const recurrenceSchema = z.object({
-  editScope: z.enum(['THIS_OCCURRENCE', 'THIS_AND_FUTURE', 'ENTIRE_SERIES']),
-  scopeDate: z.string(),
-  frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM']),
-  interval: z.string().regex(/^[1-9]\d*$/, 'יש להזין מרווח חיובי'),
-  weekdays: z.array(z.number().int().min(0).max(6)),
-  startDate: dateKeySchema,
-  endDate: dateKeySchema,
-  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
-  endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
-  customerId: z.string().min(1, 'יש לבחור לקוח'),
-  title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
-  origin: z.string(),
-  destination: z.string(),
-  driverId: z.string(),
-  vehicleId: z.string(),
-  price: z.string().refine((value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
-  cost: z.string().refine((value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value), 'יש להזין סכום חיובי תקין'),
-  notes: z.string(),
-}).superRefine((values, context) => {
-  if (values.endDate < values.startDate) {
-    context.addIssue({ code: 'custom', path: ['endDate'], message: 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה' });
-  }
-  const [startHour, startMinute] = values.startTime.split(':').map(Number);
-  const [endHour, endMinute] = values.endTime.split(':').map(Number);
-  if ((endHour * 60 + endMinute) <= (startHour * 60 + startMinute)) {
-    context.addIssue({ code: 'custom', path: ['endTime'], message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה' });
-  }
-  if ((values.frequency === 'WEEKLY' || values.frequency === 'CUSTOM') && values.weekdays.length === 0) {
-    context.addIssue({ code: 'custom', path: ['weekdays'], message: 'יש לבחור לפחות יום אחד' });
-  }
-});
+const dateKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'יש להזין תאריך תקין')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, 'יש להזין תאריך תקין');
+const recurrenceSchema = z
+  .object({
+    editScope: z.enum(['THIS_OCCURRENCE', 'THIS_AND_FUTURE', 'ENTIRE_SERIES']),
+    scopeDate: z.string(),
+    frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM']),
+    interval: z.string().regex(/^[1-9]\d*$/, 'יש להזין מרווח חיובי'),
+    weekdays: z.array(z.number().int().min(0).max(6)),
+    startDate: dateKeySchema,
+    endDate: dateKeySchema,
+    startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
+    endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
+    customerId: z.string().min(1, 'יש לבחור לקוח'),
+    title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
+    origin: z.string(),
+    destination: z.string(),
+    driverId: z.string(),
+    vehicleId: z.string(),
+    price: z
+      .string()
+      .refine(
+        (value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value),
+        'יש להזין סכום חיובי תקין',
+      ),
+    cost: z
+      .string()
+      .refine(
+        (value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value),
+        'יש להזין סכום חיובי תקין',
+      ),
+    notes: z.string(),
+  })
+  .superRefine((values, context) => {
+    if (values.endDate < values.startDate) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה',
+      });
+    }
+    const [startHour, startMinute] = values.startTime.split(':').map(Number);
+    const [endHour, endMinute] = values.endTime.split(':').map(Number);
+    if (endHour * 60 + endMinute <= startHour * 60 + startMinute) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endTime'],
+        message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה',
+      });
+    }
+    if (
+      (values.frequency === 'WEEKLY' || values.frequency === 'CUSTOM') &&
+      values.weekdays.length === 0
+    ) {
+      context.addIssue({ code: 'custom', path: ['weekdays'], message: 'יש לבחור לפחות יום אחד' });
+    }
+  });
 type RecurrenceFormValues = z.infer<typeof recurrenceSchema>;
 const defaultRecurrenceForm = (): RecurrenceFormValues => ({
   editScope: 'THIS_OCCURRENCE',
@@ -118,15 +157,23 @@ const editScopeOptions: Array<{ value: SeriesEditScope; label: string }> = [
   { value: 'THIS_AND_FUTURE', label: 'המופע הזה והבאים' },
   { value: 'ENTIRE_SERIES', label: 'כל הסדרה' },
 ];
-const todayInIsrael = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+const todayInIsrael = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
 const addCalendarDays = (date: string, days: number) => {
   const value = new Date(`${date}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
 const weekdayForDate = (date: string) => new Date(`${date}T00:00:00.000Z`).getUTCDay();
-const israelDateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
-const israelTime = (date: Date) => date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hour12: false });
+const israelDateKey = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
+const israelTime = (date: Date) =>
+  date.toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Jerusalem',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
 
 export default function RecurrencesScreen() {
@@ -135,7 +182,11 @@ export default function RecurrencesScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
+  const [businessSettings, setBusinessSettings] = useState<BusinessSettings>({
+    name: '',
+    defaultCalendarView: 'month',
+    calendarSyncEnabled: false,
+  });
   const [seriesList, setSeriesList] = useState<TripSeries[]>([]);
   const [expandedSeriesId, setExpandedSeriesId] = useState<string | null>(null);
   const [seriesOccurrences, setSeriesOccurrences] = useState<Trip[]>([]);
@@ -150,12 +201,36 @@ export default function RecurrencesScreen() {
   });
   const { handleSubmit, reset, setValue, getValues, watch } = recurrenceForm;
   const recurrenceValues = watch();
-  const { editScope, scopeDate, frequency, interval, weekdays: selectedWeekdays, startDate, endDate, startTime, endTime, customerId, title, origin, destination, driverId, vehicleId, price, cost, notes } = recurrenceValues;
-  const setEditScope = (value: SeriesEditScope) => setValue('editScope', value, { shouldDirty: true });
+  const {
+    editScope,
+    scopeDate,
+    frequency,
+    interval,
+    weekdays: selectedWeekdays,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+    customerId,
+    title,
+    origin,
+    destination,
+    driverId,
+    vehicleId,
+    price,
+    cost,
+    notes,
+  } = recurrenceValues;
+  const setEditScope = (value: SeriesEditScope) =>
+    setValue('editScope', value, { shouldDirty: true });
   const setScopeDate = (value: string) => setValue('scopeDate', value, { shouldDirty: true });
-  const setFrequency = (value: RecurrenceFrequency) => setValue('frequency', value, { shouldDirty: true });
+  const setFrequency = (value: RecurrenceFrequency) =>
+    setValue('frequency', value, { shouldDirty: true });
   const setInterval = (value: string) => setValue('interval', value, { shouldDirty: true });
-  const setSelectedWeekdays = (value: number[] | ((current: number[]) => number[])) => setValue('weekdays', typeof value === 'function' ? value(getValues('weekdays')) : value, { shouldDirty: true });
+  const setSelectedWeekdays = (value: number[] | ((current: number[]) => number[])) =>
+    setValue('weekdays', typeof value === 'function' ? value(getValues('weekdays')) : value, {
+      shouldDirty: true,
+    });
   const setStartDate = (value: string) => setValue('startDate', value, { shouldDirty: true });
   const setEndDate = (value: string) => setValue('endDate', value, { shouldDirty: true });
   const setStartTime = (value: string) => setValue('startTime', value, { shouldDirty: true });
@@ -172,11 +247,23 @@ export default function RecurrencesScreen() {
   const [conflicts, setConflicts] = useState<TripAssignmentConflict[]>([]);
   const [conflictConfirmationRequired, setConflictConfirmationRequired] = useState(false);
   const [pendingConflictSeriesId, setPendingConflictSeriesId] = useState<string | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<{ series: TripSeries; trip?: Trip } | null>(null);
-  const cancellationForm = useForm<CancellationValues>({ resolver: zodResolver(cancellationSchema), defaultValues: { reason: '' } });
-  const { control: cancellationControl, handleSubmit: handleCancellationSubmit, reset: resetCancellationForm, setValue: setCancellationValue, watch: watchCancellation } = cancellationForm;
+  const [cancelTarget, setCancelTarget] = useState<{ series: TripSeries; trip?: Trip } | null>(
+    null,
+  );
+  const cancellationForm = useForm<CancellationValues>({
+    resolver: zodResolver(cancellationSchema),
+    defaultValues: { reason: '' },
+  });
+  const {
+    control: cancellationControl,
+    handleSubmit: handleCancellationSubmit,
+    reset: resetCancellationForm,
+    setValue: setCancellationValue,
+    watch: watchCancellation,
+  } = cancellationForm;
   const cancelReason = watchCancellation('reason');
-  const setCancelReason = (value: string) => setCancellationValue('reason', value, { shouldDirty: true });
+  const setCancelReason = (value: string) =>
+    setCancellationValue('reason', value, { shouldDirty: true });
   const [cancelling, setCancelling] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savingSeriesId, setSavingSeriesId] = useState<string | null>(null);
@@ -189,7 +276,9 @@ export default function RecurrencesScreen() {
     const stopVehicles = listenVehicles(setVehicles, (cause) => setError(cause.message));
     const stopDrivers = listenDrivers(setDrivers, (cause) => setError(cause.message));
     const stopSeries = listenTripSeries(setSeriesList, (cause) => setError(cause.message));
-    const stopSettings = listenBusinessSettings(setBusinessSettings, (cause) => setError(cause.message));
+    const stopSettings = listenBusinessSettings(setBusinessSettings, (cause) =>
+      setError(cause.message),
+    );
     return () => {
       stopCustomers();
       stopVehicles();
@@ -203,13 +292,16 @@ export default function RecurrencesScreen() {
     if (!loading && !user) router.replace('/');
   }, [loading, router, user]);
 
-  const recurrenceRule = useMemo(() => ({
-    frequency,
-    interval: Number(interval),
-    weekdays: selectedWeekdays,
-    startDate,
-    endDate,
-  }), [endDate, frequency, interval, selectedWeekdays, startDate]);
+  const recurrenceRule = useMemo(
+    () => ({
+      frequency,
+      interval: Number(interval),
+      weekdays: selectedWeekdays,
+      startDate,
+      endDate,
+    }),
+    [endDate, frequency, interval, selectedWeekdays, startDate],
+  );
   const previewResult = useMemo(() => {
     try {
       return { dates: generateOccurrenceDates(recurrenceRule), error: '' };
@@ -218,7 +310,9 @@ export default function RecurrencesScreen() {
     }
   }, [recurrenceRule]);
   const activeCustomers = customers.filter((customer) => customer.isActive);
-  const selectableCustomers = customers.filter((customer) => customer.isActive || customer.id === customerId);
+  const selectableCustomers = customers.filter(
+    (customer) => customer.isActive || customer.id === customerId,
+  );
   const selectedCustomer = customers.find((customer) => customer.id === customerId);
 
   const resetForm = () => {
@@ -239,9 +333,15 @@ export default function RecurrencesScreen() {
   };
 
   const makeTemplate = () => {
-    if (!selectedCustomer || (!selectedCustomer.isActive && !editingSeries)) throw new Error('יש לבחור לקוח פעיל');
+    if (!selectedCustomer || (!selectedCustomer.isActive && !editingSeries))
+      throw new Error('יש לבחור לקוח פעיל');
     if (!title.trim()) throw new Error('יש להזין כותרת לנסיעה');
-    if (Number(price) < 0 || !Number.isFinite(Number(price)) || Number(cost) < 0 || !Number.isFinite(Number(cost))) {
+    if (
+      Number(price) < 0 ||
+      !Number.isFinite(Number(price)) ||
+      Number(cost) < 0 ||
+      !Number.isFinite(Number(cost))
+    ) {
       throw new Error('יש לבדוק את הסכומים');
     }
     if (!Number.isSafeInteger(moneyToAgorot(price)) || !Number.isSafeInteger(moneyToAgorot(cost))) {
@@ -249,13 +349,22 @@ export default function RecurrencesScreen() {
     }
     const driver = drivers.find((item) => item.id === driverId);
     const vehicle = vehicles.find((item) => item.id === vehicleId);
-    const assignmentUnchanged = editingOccurrence?.driverId === driverId && editingOccurrence?.vehicleId === vehicleId;
+    const assignmentUnchanged =
+      editingOccurrence?.driverId === driverId && editingOccurrence?.vehicleId === vehicleId;
     if (!assignmentUnchanged) {
-      if (driverId && (!driver || driver.status !== 'ACTIVE')) throw new Error('לא ניתן לשבץ נהג שאינו פעיל');
-      if (vehicleId && (!vehicle || vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')) {
+      if (driverId && (!driver || driver.status !== 'ACTIVE'))
+        throw new Error('לא ניתן לשבץ נהג שאינו פעיל');
+      if (
+        vehicleId &&
+        (!vehicle || vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')
+      ) {
         throw new Error('לא ניתן לשבץ רכב שאינו זמין');
       }
-      if (vehicle && (vehicle.status === 'IN_USE' || vehicle.currentDriverId) && vehicle.currentDriverId !== driverId) {
+      if (
+        vehicle &&
+        (vehicle.status === 'IN_USE' || vehicle.currentDriverId) &&
+        vehicle.currentDriverId !== driverId
+      ) {
         throw new Error('הרכב מוחזק כעת בידי נהג אחר');
       }
       if (driver?.currentAssignmentId && vehicleId && vehicle?.currentDriverId !== driver.id) {
@@ -272,17 +381,26 @@ export default function RecurrencesScreen() {
       ...(vehicleId ? { vehicleId } : {}),
       customerPriceAgorot: moneyToAgorot(price),
       driverCostAgorot: moneyToAgorot(cost),
-      ...((businessSettings.defaultVatRateBasisPoints ?? editingOccurrence?.vatRateBasisPoints ?? editingSeries?.template.vatRateBasisPoints) === undefined
+      ...((businessSettings.defaultVatRateBasisPoints ??
+        editingOccurrence?.vatRateBasisPoints ??
+        editingSeries?.template.vatRateBasisPoints) === undefined
         ? {}
-        : { vatRateBasisPoints: businessSettings.defaultVatRateBasisPoints ?? editingOccurrence?.vatRateBasisPoints ?? editingSeries?.template.vatRateBasisPoints }),
+        : {
+            vatRateBasisPoints:
+              businessSettings.defaultVatRateBasisPoints ??
+              editingOccurrence?.vatRateBasisPoints ??
+              editingSeries?.template.vatRateBasisPoints,
+          }),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
   };
 
   const makeSeriesInput = (): CreateTripSeriesInput => {
     const template = makeTemplate();
-    if (!previewResult.dates.length || previewResult.error) throw new Error(previewResult.error || 'לא נוצרו מופעים לתאריכים שנבחרו');
-    if (!parseJerusalemDateTime(startDate, startTime)) throw new Error('יש להזין תאריך ושעת התחלה תקינים');
+    if (!previewResult.dates.length || previewResult.error)
+      throw new Error(previewResult.error || 'לא נוצרו מופעים לתאריכים שנבחרו');
+    if (!parseJerusalemDateTime(startDate, startTime))
+      throw new Error('יש להזין תאריך ושעת התחלה תקינים');
     return {
       ...recurrenceRule,
       weekdays: frequency === 'WEEKLY' || frequency === 'CUSTOM' ? selectedWeekdays : [],
@@ -343,7 +461,10 @@ export default function RecurrencesScreen() {
         createdAt: new Date(),
       };
       for (const conflict of findTripAssignmentConflicts(known, candidate, occurrenceKey)) {
-        found.set(`${date}:${conflict.trip.id}:${conflict.vehicleConflict}:${conflict.driverConflict}`, conflict);
+        found.set(
+          `${date}:${conflict.trip.id}:${conflict.vehicleConflict}:${conflict.driverConflict}`,
+          conflict,
+        );
       }
       known.push(candidate);
     }
@@ -385,7 +506,9 @@ export default function RecurrencesScreen() {
         if (cause.conflict) {
           setConflictConfirmationRequired(true);
           setPendingConflictSeriesId(cause.seriesId);
-          setError(`נשמרו או נמצאו ${cause.processedCount} מופעים לפני חפיפה בתאריך ${cause.failedDate}. אפשר לאשר ולהמשיך.`);
+          setError(
+            `נשמרו או נמצאו ${cause.processedCount} מופעים לפני חפיפה בתאריך ${cause.failedDate}. אפשר לאשר ולהמשיך.`,
+          );
         } else {
           setError(cause.originalError?.message ?? cause.message);
         }
@@ -396,10 +519,15 @@ export default function RecurrencesScreen() {
       setSaving(false);
     }
   };
-  const saveSeries = (allowConflicts = false) => handleSubmit(
-    () => persistSeries(allowConflicts),
-    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי הסדרה'),
-  )();
+  const saveSeries = (allowConflicts = false) =>
+    handleSubmit(
+      () => persistSeries(allowConflicts),
+      (validationErrors) =>
+        setError(
+          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
+            'יש לבדוק את פרטי הסדרה',
+        ),
+    )();
 
   const resumeMaterialization = async (series: TripSeries, allowConflicts = false) => {
     setSavingSeriesId(series.id);
@@ -412,7 +540,9 @@ export default function RecurrencesScreen() {
       if (cause instanceof TripSeriesMaterializationError) {
         if (cause.conflict) {
           setPendingConflictSeriesId(series.id);
-          setError(`נשמרו או נבדקו ${cause.processedCount} מופעים; נמצאה חפיפה בתאריך ${cause.failedDate}.`);
+          setError(
+            `נשמרו או נבדקו ${cause.processedCount} מופעים; נמצאה חפיפה בתאריך ${cause.failedDate}.`,
+          );
         } else {
           setError(cause.originalError?.message ?? cause.message);
         }
@@ -468,7 +598,11 @@ export default function RecurrencesScreen() {
         editScope,
         editingOccurrence.id,
         scopeDate,
-        { template: makeTemplate(), localStartTime: startTime, durationMinutes: durationBetweenTimes(startTime, endTime) },
+        {
+          template: makeTemplate(),
+          localStartTime: startTime,
+          durationMinutes: durationBetweenTimes(startTime, endTime),
+        },
         allowConflicts,
       );
       setSeriesOccurrences(await getTripsForSeries(editingSeries.id));
@@ -492,10 +626,15 @@ export default function RecurrencesScreen() {
       setSaving(false);
     }
   };
-  const saveOccurrenceEdit = (allowConflicts = false) => handleSubmit(
-    () => persistOccurrenceEdit(allowConflicts),
-    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש לבדוק את פרטי המופע'),
-  )();
+  const saveOccurrenceEdit = (allowConflicts = false) =>
+    handleSubmit(
+      () => persistOccurrenceEdit(allowConflicts),
+      (validationErrors) =>
+        setError(
+          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
+            'יש לבדוק את פרטי המופע',
+        ),
+    )();
 
   const openCancellation = (series: TripSeries, trip?: Trip) => {
     setCancelTarget({ series, trip });
@@ -513,7 +652,11 @@ export default function RecurrencesScreen() {
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
         setNotice('המופע בוטל ונשמרה סיבת הביטול');
       } else {
-        const count = await cancelFutureTripSeriesOccurrences(cancelTarget.series.id, values.reason, seriesOccurrences);
+        const count = await cancelFutureTripSeriesOccurrences(
+          cancelTarget.series.id,
+          values.reason,
+          seriesOccurrences,
+        );
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
         setNotice(`הסדרה נעצרה; בוטלו ${count} נסיעות עתידיות`);
       }
@@ -529,13 +672,22 @@ export default function RecurrencesScreen() {
       setCancelling(false);
     }
   };
-  const confirmCancellation = () => handleCancellationSubmit(
-    persistCancellation,
-    (validationErrors) => setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? 'יש להזין סיבת ביטול'),
-  )();
+  const confirmCancellation = () =>
+    handleCancellationSubmit(persistCancellation, (validationErrors) =>
+      setError(
+        Object.values(validationErrors).find((issue) => issue?.message)?.message ??
+          'יש להזין סיבת ביטול',
+      ),
+    )();
 
   if (!firebaseConfigured || loading || !user) {
-    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+    return (
+      <YStack flex={1} alignItems="center" justifyContent="center">
+        <Paragraph>
+          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+        </Paragraph>
+      </YStack>
+    );
   }
 
   return (
@@ -546,23 +698,55 @@ export default function RecurrencesScreen() {
           <Card elevate padding="$4" gap="$3">
             <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
               <H2>סדרות נסיעה</H2>
-              <Button theme="blue" disabled={saving} onPress={openNewSeries}>＋ סדרה חדשה</Button>
+              <Button theme="blue" disabled={saving} onPress={openNewSeries}>
+                ＋ סדרה חדשה
+              </Button>
             </XStack>
             {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-            {seriesList.length === 0
-              ? <Paragraph color="$gray10">אין סדרות נסיעה</Paragraph>
-              : seriesList.map((series) => (
-                <YStack key={series.id} gap="$2" padding="$3" borderBottomWidth={1} borderColor="$gray4">
-                  <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
+            {seriesList.length === 0 ? (
+              <Paragraph color="$gray10">אין סדרות נסיעה</Paragraph>
+            ) : (
+              seriesList.map((series) => (
+                <YStack
+                  key={series.id}
+                  gap="$2"
+                  padding="$3"
+                  borderBottomWidth={1}
+                  borderColor="$gray4"
+                >
+                  <XStack
+                    justifyContent="space-between"
+                    alignItems="center"
+                    flexWrap="wrap"
+                    gap="$2"
+                  >
                     <YStack flex={1}>
-                      <Paragraph fontWeight="700">{series.template.title} · {customers.find((item) => item.id === series.template.customerId)?.name ?? series.template.customerName ?? 'לקוח לא ידוע'}</Paragraph>
-                      <Paragraph color="$gray10">{frequencyLabels[series.frequency]} · {series.startDate}–{series.endDate} · {series.isActive ? 'פעילה' : 'מושבתת'}</Paragraph>
+                      <Paragraph fontWeight="700">
+                        {series.template.title} ·{' '}
+                        {customers.find((item) => item.id === series.template.customerId)?.name ??
+                          series.template.customerName ??
+                          'לקוח לא ידוע'}
+                      </Paragraph>
+                      <Paragraph color="$gray10">
+                        {frequencyLabels[series.frequency]} · {series.startDate}–{series.endDate} ·{' '}
+                        {series.isActive ? 'פעילה' : 'מושבתת'}
+                      </Paragraph>
                     </YStack>
-                    {series.isActive
-                      ? <Button size="$2" disabled={savingSeriesId === series.id} onPress={() => resumeMaterialization(series)}>השלמת מופעים חסרים</Button>
-                      : null}
-                    <Button size="$2" disabled={savingSeriesId === series.id} onPress={() => toggleSeriesActive(series)}>
+                    {series.isActive ? (
+                      <Button
+                        size="$2"
+                        disabled={savingSeriesId === series.id}
+                        onPress={() => resumeMaterialization(series)}
+                      >
+                        השלמת מופעים חסרים
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="$2"
+                      disabled={savingSeriesId === series.id}
+                      onPress={() => toggleSeriesActive(series)}
+                    >
                       {series.isActive ? 'השבתת סדרה' : 'הפעלת סדרה'}
                     </Button>
                     <Button size="$2" onPress={() => toggleOccurrences(series)}>
@@ -572,127 +756,378 @@ export default function RecurrencesScreen() {
                       {series.isActive ? 'ביטול הסדרה והעתידיים' : 'המשך ביטול נסיעות עתידיות'}
                     </Button>
                   </XStack>
-                  {pendingConflictSeriesId === series.id
-                    ? <Button theme="blue" disabled={savingSeriesId === series.id} onPress={() => resumeMaterialization(series, true)}>אישור חפיפות והמשך</Button>
-                    : null}
-                  {expandedSeriesId === series.id
-                    ? loadingOccurrences
-                      ? <Paragraph>טוען מופעים…</Paragraph>
-                      : seriesOccurrences.length === 0
-                        ? <Paragraph color="$gray10">עדיין לא נוצרו מופעים</Paragraph>
-                        : seriesOccurrences.map((trip) => (
-                          <XStack key={trip.id} justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" padding="$2" backgroundColor="$gray1">
-                            <YStack flex={1} minWidth={180}>
-                              <Paragraph fontWeight="700">{israelDateKey(trip.startAt)} · {israelTime(trip.startAt)} · {tripStatusLabels[trip.status]}</Paragraph>
-                              {trip.cancellationReason ? <Paragraph color="$gray10">סיבת ביטול: {trip.cancellationReason}</Paragraph> : null}
-                            </YStack>
-                            <Button size="$2" disabled={trip.status === 'completed' || trip.status === 'cancelled'} onPress={() => openEditOccurrence(series, trip)}>עריכה</Button>
-                            {trip.status !== 'completed' && trip.status !== 'cancelled'
-                              ? <Button size="$2" theme="red" onPress={() => openCancellation(series, trip)}>ביטול מופע</Button>
-                              : null}
-                          </XStack>
-                        ))
-                    : null}
+                  {pendingConflictSeriesId === series.id ? (
+                    <Button
+                      theme="blue"
+                      disabled={savingSeriesId === series.id}
+                      onPress={() => resumeMaterialization(series, true)}
+                    >
+                      אישור חפיפות והמשך
+                    </Button>
+                  ) : null}
+                  {expandedSeriesId === series.id ? (
+                    loadingOccurrences ? (
+                      <Paragraph>טוען מופעים…</Paragraph>
+                    ) : seriesOccurrences.length === 0 ? (
+                      <Paragraph color="$gray10">עדיין לא נוצרו מופעים</Paragraph>
+                    ) : (
+                      seriesOccurrences.map((trip) => (
+                        <XStack
+                          key={trip.id}
+                          justifyContent="space-between"
+                          alignItems="center"
+                          flexWrap="wrap"
+                          gap="$2"
+                          padding="$2"
+                          backgroundColor="$gray1"
+                        >
+                          <YStack flex={1} minWidth={180}>
+                            <Paragraph fontWeight="700">
+                              {israelDateKey(trip.startAt)} · {israelTime(trip.startAt)} ·{' '}
+                              {tripStatusLabels[trip.status]}
+                            </Paragraph>
+                            {trip.cancellationReason ? (
+                              <Paragraph color="$gray10">
+                                סיבת ביטול: {trip.cancellationReason}
+                              </Paragraph>
+                            ) : null}
+                          </YStack>
+                          <Button
+                            size="$2"
+                            disabled={trip.status === 'completed' || trip.status === 'cancelled'}
+                            onPress={() => openEditOccurrence(series, trip)}
+                          >
+                            עריכה
+                          </Button>
+                          {trip.status !== 'completed' && trip.status !== 'cancelled' ? (
+                            <Button
+                              size="$2"
+                              theme="red"
+                              onPress={() => openCancellation(series, trip)}
+                            >
+                              ביטול מופע
+                            </Button>
+                          ) : null}
+                        </XStack>
+                      ))
+                    )
+                  ) : null}
                 </YStack>
-              ))}
+              ))
+            )}
           </Card>
 
-          {formOpen ? <Card elevate padding="$4" gap="$3">
-            <XStack justifyContent="space-between" alignItems="center">
-              <H2>{editingOccurrence ? 'עריכת מופע בסדרה' : 'סדרה חדשה'}</H2>
-              <Button chromeless disabled={saving} onPress={() => { setFormOpen(false); resetForm(); }}>סגירה</Button>
-            </XStack>
-            <Paragraph>לקוח</Paragraph>
-            <XStack flexWrap="wrap" gap="$2">{selectableCustomers.map((customer) =>
-              <Button key={customer.id} size="$2" theme={customerId === customer.id ? 'blue' : 'alt1'} onPress={() => setCustomerId(customer.id)}>{customer.name}</Button>,
-            )}</XStack>
-            <RtlInput value={title} onChangeText={setTitle} placeholder="כותרת הנסיעה" />
-            {editingOccurrence
-              ? <YStack gap="$2" padding="$3" backgroundColor="$gray2">
-                <Paragraph fontWeight="700">היקף העדכון</Paragraph>
-                <XStack flexWrap="wrap" gap="$2">{editScopeOptions.map((option) =>
-                  <Button key={option.value} size="$2" theme={editScope === option.value ? 'blue' : 'alt1'} onPress={() => { setEditScope(option.value); setConflicts([]); setConflictConfirmationRequired(false); }}>{option.label}</Button>,
-                )}</XStack>
-                {editScope !== 'ENTIRE_SERIES'
-                  ? <YStack><Paragraph>תחילת ההחלה</Paragraph><RtlInput value={scopeDate} disabled placeholder="YYYY-MM-DD" /></YStack>
-                  : null}
-                <Paragraph>מופעים שהושלמו או בוטלו לא ישתנו.</Paragraph>
-              </YStack>
-              : <>
-                <Paragraph>תדירות</Paragraph>
-                <XStack flexWrap="wrap" gap="$2">{frequencies.map((value) =>
-                  <Button key={value} size="$2" theme={frequency === value ? 'blue' : 'alt1'} onPress={() => setFrequency(value)}>{frequencyLabels[value]}</Button>,
-                )}</XStack>
-                <RtlInput value={interval} onChangeText={setInterval} placeholder="כל כמה ימים או שבועות" keyboardType="number-pad" />
-                {frequency === 'WEEKLY' || frequency === 'CUSTOM'
-                  ? <YStack gap="$2"><Paragraph>ימי פעילות (ראשון עד שבת)</Paragraph><XStack flexWrap="wrap" gap="$2">{weekdays.map((label, index) =>
-                    <Button key={label} size="$2" theme={selectedWeekdays.includes(index) ? 'blue' : 'alt1'} onPress={() => setSelectedWeekdays((current) => current.includes(index) ? current.filter((day) => day !== index) : [...current, index].sort())}>{label}</Button>,
-                  )}</XStack></YStack>
-                  : null}
-                <DateRangePicker startDate={startDate} endDate={endDate} onChange={(start, end) => { setStartDate(start); setEndDate(end); }} />
-              </>}
-            <XStack gap="$2">
-              <YStack flex={1}><Paragraph>משעה</Paragraph><RtlInput value={startTime} onChangeText={setStartTime} placeholder="09:00" keyboardType="numbers-and-punctuation" /></YStack>
-              <YStack flex={1}><Paragraph>עד שעה</Paragraph><RtlInput value={endTime} onChangeText={setEndTime} placeholder="10:00" keyboardType="numbers-and-punctuation" /></YStack>
-            </XStack>
-            <XStack flexWrap="wrap" gap="$2">
-              <YStack flex={1} minWidth={220}>
-                <Paragraph>רכב</Paragraph>
-                <XStack flexWrap="wrap" gap="$2">{vehicles.map((vehicle) =>
-                  <Button key={vehicle.id} size="$2" disabled={vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE'} theme={vehicleId === vehicle.id ? 'blue' : 'alt1'} onPress={() => setVehicleId(vehicle.id)}>{vehicle.name}</Button>,
-                )}</XStack>
-                <Button chromeless onPress={() => setVehicleId('')}>ללא רכב</Button>
-              </YStack>
-              <YStack flex={1} minWidth={220}>
-                <Paragraph>נהג</Paragraph>
-                <XStack flexWrap="wrap" gap="$2">{drivers.filter((driver) => driver.status === 'ACTIVE').map((driver) =>
-                  <Button key={driver.id} size="$2" theme={driverId === driver.id ? 'blue' : 'alt1'} onPress={() => setDriverId(driver.id)}>{driver.fullName}</Button>,
-                )}</XStack>
-                <Button chromeless onPress={() => setDriverId('')}>ללא נהג</Button>
-              </YStack>
-            </XStack>
-            <XStack gap="$2">
-              <YStack flex={1}><Paragraph>מחיר לפני מע״מ (₪)</Paragraph><RtlInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
-              <YStack flex={1}><Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph><RtlInput value={cost} onChangeText={setCost} keyboardType="decimal-pad" placeholder="0.00" /></YStack>
-            </XStack>
-            <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא (לא חובה)" />
-            <RtlInput value={destination} onChangeText={setDestination} placeholder="יעד (לא חובה)" />
-            <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
-            {!editingOccurrence ? <YStack padding="$3" gap="$2" backgroundColor="$gray2">
-              <Paragraph fontWeight="700">תצוגה מקדימה · {previewResult.dates.length} נסיעות</Paragraph>
-              {previewResult.error ? <Paragraph color="$red10">{previewResult.error}</Paragraph> : null}
-              {previewResult.dates.slice(0, 8).map((date) => <Paragraph key={date}>{date} · {startTime}–{endTime}</Paragraph>)}
-              {previewResult.dates.length > 8 ? <Paragraph color="$gray10">ועוד {previewResult.dates.length - 8} תאריכים</Paragraph> : null}
-            </YStack> : null}
-            {conflictConfirmationRequired ? <YStack padding="$3" gap="$2" backgroundColor="#fff4d6">
-              <Paragraph fontWeight="700">נמצאו חפיפות בשיבוץ</Paragraph>
-              {conflicts.map(({ trip, vehicleConflict, driverConflict }) =>
-                <Paragraph key={trip.id}>{trip.title}: {vehicleConflict ? 'הרכב משובץ' : ''}{vehicleConflict && driverConflict ? ' וגם ' : ''}{driverConflict ? 'הנהג משובץ' : ''}</Paragraph>,
+          {formOpen ? (
+            <Card elevate padding="$4" gap="$3">
+              <XStack justifyContent="space-between" alignItems="center">
+                <H2>{editingOccurrence ? 'עריכת מופע בסדרה' : 'סדרה חדשה'}</H2>
+                <Button
+                  chromeless
+                  disabled={saving}
+                  onPress={() => {
+                    setFormOpen(false);
+                    resetForm();
+                  }}
+                >
+                  סגירה
+                </Button>
+              </XStack>
+              <Paragraph>לקוח</Paragraph>
+              <XStack flexWrap="wrap" gap="$2">
+                {selectableCustomers.map((customer) => (
+                  <Button
+                    key={customer.id}
+                    size="$2"
+                    theme={customerId === customer.id ? 'blue' : 'alt1'}
+                    onPress={() => setCustomerId(customer.id)}
+                  >
+                    {customer.name}
+                  </Button>
+                ))}
+              </XStack>
+              <RtlInput value={title} onChangeText={setTitle} placeholder="כותרת הנסיעה" />
+              {editingOccurrence ? (
+                <YStack gap="$2" padding="$3" backgroundColor="$gray2">
+                  <Paragraph fontWeight="700">היקף העדכון</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    {editScopeOptions.map((option) => (
+                      <Button
+                        key={option.value}
+                        size="$2"
+                        theme={editScope === option.value ? 'blue' : 'alt1'}
+                        onPress={() => {
+                          setEditScope(option.value);
+                          setConflicts([]);
+                          setConflictConfirmationRequired(false);
+                        }}
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </XStack>
+                  {editScope !== 'ENTIRE_SERIES' ? (
+                    <YStack>
+                      <Paragraph>תחילת ההחלה</Paragraph>
+                      <RtlInput value={scopeDate} disabled placeholder="YYYY-MM-DD" />
+                    </YStack>
+                  ) : null}
+                  <Paragraph>מופעים שהושלמו או בוטלו לא ישתנו.</Paragraph>
+                </YStack>
+              ) : (
+                <>
+                  <Paragraph>תדירות</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    {frequencies.map((value) => (
+                      <Button
+                        key={value}
+                        size="$2"
+                        theme={frequency === value ? 'blue' : 'alt1'}
+                        onPress={() => setFrequency(value)}
+                      >
+                        {frequencyLabels[value]}
+                      </Button>
+                    ))}
+                  </XStack>
+                  <RtlInput
+                    value={interval}
+                    onChangeText={setInterval}
+                    placeholder="כל כמה ימים או שבועות"
+                    keyboardType="number-pad"
+                  />
+                  {frequency === 'WEEKLY' || frequency === 'CUSTOM' ? (
+                    <YStack gap="$2">
+                      <Paragraph>ימי פעילות (ראשון עד שבת)</Paragraph>
+                      <XStack flexWrap="wrap" gap="$2">
+                        {weekdays.map((label, index) => (
+                          <Button
+                            key={label}
+                            size="$2"
+                            theme={selectedWeekdays.includes(index) ? 'blue' : 'alt1'}
+                            onPress={() =>
+                              setSelectedWeekdays((current) =>
+                                current.includes(index)
+                                  ? current.filter((day) => day !== index)
+                                  : [...current, index].sort(),
+                              )
+                            }
+                          >
+                            {label}
+                          </Button>
+                        ))}
+                      </XStack>
+                    </YStack>
+                  ) : null}
+                  <DateRangePicker
+                    startDate={startDate}
+                    endDate={endDate}
+                    onChange={(start, end) => {
+                      setStartDate(start);
+                      setEndDate(end);
+                    }}
+                  />
+                </>
               )}
-              <Paragraph>חלק מהמופעים עשויים כבר להישמר. אישור ימשיך את יצירת המופעים החסרים.</Paragraph>
-              <Button theme="blue" onPress={() => editingOccurrence ? saveOccurrenceEdit(true) : saveSeries(true)} disabled={saving}>אישור חפיפות והמשך</Button>
-            </YStack> : null}
-            {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-            <XStack gap="$2">
-              <Button theme="blue" onPress={() => editingOccurrence ? saveOccurrenceEdit(false) : saveSeries(false)} disabled={saving || (!editingOccurrence && !previewResult.dates.length)}>
-                {saving ? 'שומר…' : editingOccurrence ? 'שמירת העדכון' : 'אישור ויצירת מופעים'}
-              </Button>
-              <Button disabled={saving} onPress={() => { setFormOpen(false); resetForm(); }}>ביטול</Button>
-            </XStack>
-          </Card> : null}
+              <XStack gap="$2">
+                <YStack flex={1}>
+                  <Paragraph>משעה</Paragraph>
+                  <RtlInput
+                    value={startTime}
+                    onChangeText={setStartTime}
+                    placeholder="09:00"
+                    keyboardType="numbers-and-punctuation"
+                  />
+                </YStack>
+                <YStack flex={1}>
+                  <Paragraph>עד שעה</Paragraph>
+                  <RtlInput
+                    value={endTime}
+                    onChangeText={setEndTime}
+                    placeholder="10:00"
+                    keyboardType="numbers-and-punctuation"
+                  />
+                </YStack>
+              </XStack>
+              <XStack flexWrap="wrap" gap="$2">
+                <YStack flex={1} minWidth={220}>
+                  <Paragraph>רכב</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    {vehicles.map((vehicle) => (
+                      <Button
+                        key={vehicle.id}
+                        size="$2"
+                        disabled={
+                          vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE'
+                        }
+                        theme={vehicleId === vehicle.id ? 'blue' : 'alt1'}
+                        onPress={() => setVehicleId(vehicle.id)}
+                      >
+                        {vehicle.name}
+                      </Button>
+                    ))}
+                  </XStack>
+                  <Button chromeless onPress={() => setVehicleId('')}>
+                    ללא רכב
+                  </Button>
+                </YStack>
+                <YStack flex={1} minWidth={220}>
+                  <Paragraph>נהג</Paragraph>
+                  <XStack flexWrap="wrap" gap="$2">
+                    {drivers
+                      .filter((driver) => driver.status === 'ACTIVE')
+                      .map((driver) => (
+                        <Button
+                          key={driver.id}
+                          size="$2"
+                          theme={driverId === driver.id ? 'blue' : 'alt1'}
+                          onPress={() => setDriverId(driver.id)}
+                        >
+                          {driver.fullName}
+                        </Button>
+                      ))}
+                  </XStack>
+                  <Button chromeless onPress={() => setDriverId('')}>
+                    ללא נהג
+                  </Button>
+                </YStack>
+              </XStack>
+              <XStack gap="$2">
+                <YStack flex={1}>
+                  <Paragraph>מחיר לפני מע״מ (₪)</Paragraph>
+                  <RtlInput
+                    value={price}
+                    onChangeText={setPrice}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </YStack>
+                <YStack flex={1}>
+                  <Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph>
+                  <RtlInput
+                    value={cost}
+                    onChangeText={setCost}
+                    keyboardType="decimal-pad"
+                    placeholder="0.00"
+                  />
+                </YStack>
+              </XStack>
+              <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא (לא חובה)" />
+              <RtlInput
+                value={destination}
+                onChangeText={setDestination}
+                placeholder="יעד (לא חובה)"
+              />
+              <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
+              {!editingOccurrence ? (
+                <YStack padding="$3" gap="$2" backgroundColor="$gray2">
+                  <Paragraph fontWeight="700">
+                    תצוגה מקדימה · {previewResult.dates.length} נסיעות
+                  </Paragraph>
+                  {previewResult.error ? (
+                    <Paragraph color="$red10">{previewResult.error}</Paragraph>
+                  ) : null}
+                  {previewResult.dates.slice(0, 8).map((date) => (
+                    <Paragraph key={date}>
+                      {date} · {startTime}–{endTime}
+                    </Paragraph>
+                  ))}
+                  {previewResult.dates.length > 8 ? (
+                    <Paragraph color="$gray10">
+                      ועוד {previewResult.dates.length - 8} תאריכים
+                    </Paragraph>
+                  ) : null}
+                </YStack>
+              ) : null}
+              {conflictConfirmationRequired ? (
+                <YStack padding="$3" gap="$2" backgroundColor="#fff4d6">
+                  <Paragraph fontWeight="700">נמצאו חפיפות בשיבוץ</Paragraph>
+                  {conflicts.map(({ trip, vehicleConflict, driverConflict }) => (
+                    <Paragraph key={trip.id}>
+                      {trip.title}: {vehicleConflict ? 'הרכב משובץ' : ''}
+                      {vehicleConflict && driverConflict ? ' וגם ' : ''}
+                      {driverConflict ? 'הנהג משובץ' : ''}
+                    </Paragraph>
+                  ))}
+                  <Paragraph>
+                    חלק מהמופעים עשויים כבר להישמר. אישור ימשיך את יצירת המופעים החסרים.
+                  </Paragraph>
+                  <Button
+                    theme="blue"
+                    onPress={() =>
+                      editingOccurrence ? saveOccurrenceEdit(true) : saveSeries(true)
+                    }
+                    disabled={saving}
+                  >
+                    אישור חפיפות והמשך
+                  </Button>
+                </YStack>
+              ) : null}
+              {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
+              <XStack gap="$2">
+                <Button
+                  theme="blue"
+                  onPress={() =>
+                    editingOccurrence ? saveOccurrenceEdit(false) : saveSeries(false)
+                  }
+                  disabled={saving || (!editingOccurrence && !previewResult.dates.length)}
+                >
+                  {saving ? 'שומר…' : editingOccurrence ? 'שמירת העדכון' : 'אישור ויצירת מופעים'}
+                </Button>
+                <Button
+                  disabled={saving}
+                  onPress={() => {
+                    setFormOpen(false);
+                    resetForm();
+                  }}
+                >
+                  ביטול
+                </Button>
+              </XStack>
+            </Card>
+          ) : null}
         </YStack>
       </ScrollView>
-      <Modal visible={Boolean(cancelTarget)} transparent animationType="fade" onRequestClose={() => { if (!cancelling) setCancelTarget(null); }}>
-        <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
+      <Modal
+        visible={Boolean(cancelTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!cancelling) setCancelTarget(null);
+        }}
+      >
+        <YStack
+          flex={1}
+          backgroundColor="rgba(15,23,42,0.48)"
+          alignItems="center"
+          justifyContent="center"
+          padding="$3"
+        >
           <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
             <H2>{cancelTarget?.trip ? 'ביטול מופע' : 'ביטול סדרה ונסיעות עתידיות'}</H2>
-            <Paragraph>{cancelTarget?.trip?.title ?? cancelTarget?.series.template.title}</Paragraph>
-            <Paragraph>הנסיעות שכבר בוטלו או הושלמו יישארו בהיסטוריה. תשלומים קיימים לא יימחקו.</Paragraph>
-            <RtlInput value={cancelReason} onChangeText={setCancelReason} placeholder="סיבת הביטול (חובה)" />
+            <Paragraph>
+              {cancelTarget?.trip?.title ?? cancelTarget?.series.template.title}
+            </Paragraph>
+            <Paragraph>
+              הנסיעות שכבר בוטלו או הושלמו יישארו בהיסטוריה. תשלומים קיימים לא יימחקו.
+            </Paragraph>
+            <RtlInput
+              value={cancelReason}
+              onChangeText={setCancelReason}
+              placeholder="סיבת הביטול (חובה)"
+            />
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             <XStack gap="$2">
-              <Button theme="red" disabled={cancelling} onPress={confirmCancellation}>{cancelling ? 'מבטל…' : 'אישור ביטול'}</Button>
-              <Button disabled={cancelling} onPress={() => { setCancelTarget(null); setCancelReason(''); }}>חזרה</Button>
+              <Button theme="red" disabled={cancelling} onPress={confirmCancellation}>
+                {cancelling ? 'מבטל…' : 'אישור ביטול'}
+              </Button>
+              <Button
+                disabled={cancelling}
+                onPress={() => {
+                  setCancelTarget(null);
+                  setCancelReason('');
+                }}
+              >
+                חזרה
+              </Button>
             </XStack>
           </Card>
         </YStack>

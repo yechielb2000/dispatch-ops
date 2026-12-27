@@ -5,7 +5,12 @@ type RtlInputProps = ComponentProps<typeof TamaguiInput> & {
   numericOnly?: boolean;
 };
 
-export function RtlInput({ numericOnly = false, onChangeText, keyboardType, ...props }: RtlInputProps) {
+export function RtlInput({
+  numericOnly = false,
+  onChangeText,
+  keyboardType,
+  ...props
+}: RtlInputProps) {
   return (
     <TamaguiInput
       {...props}
@@ -14,9 +19,9 @@ export function RtlInput({ numericOnly = false, onChangeText, keyboardType, ...p
       writingDirection="rtl"
       keyboardType={numericOnly ? 'number-pad' : keyboardType}
       inputMode={numericOnly ? 'numeric' : props.inputMode}
-      onChangeText={numericOnly
-        ? (value) => onChangeText?.(value.replace(/\D/g, ''))
-        : onChangeText}
+      onChangeText={
+        numericOnly ? (value) => onChangeText?.(value.replace(/\D/g, '')) : onChangeText
+      }
     />
   );
 }

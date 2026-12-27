@@ -9,7 +9,11 @@ import { useSession } from '../src/features/auth/useSession';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { listenBusinessSettings, saveBusinessSettings } from '../src/features/settings/repository';
-import { CALENDAR_EVENTS_SCOPE, DRIVE_FILE_SCOPE, requestGoogleAccessToken } from '../src/features/integrations/googleAuthorization';
+import {
+  CALENDAR_EVENTS_SCOPE,
+  DRIVE_FILE_SCOPE,
+  requestGoogleAccessToken,
+} from '../src/features/integrations/googleAuthorization';
 import { uploadLogoToDrive } from '../src/features/integrations/googleDrive';
 import { syncTripsToGoogleCalendar } from '../src/features/calendar/googleCalendarSync';
 import { FormInput } from '../src/ui/FormInput';
@@ -26,7 +30,12 @@ const settingsSchema = z.object({
     const rawValue = value.trim();
     if (!rawValue) return true;
     const percent = Number(rawValue);
-    return /^\d+(?:\.\d{1,2})?$/.test(rawValue) && Number.isFinite(percent) && percent >= 0 && percent <= 100;
+    return (
+      /^\d+(?:\.\d{1,2})?$/.test(rawValue) &&
+      Number.isFinite(percent) &&
+      percent >= 0 &&
+      percent <= 100
+    );
   }, 'יש להזין אחוז מע״מ בין 0 ל־100, עד שתי ספרות אחרי הנקודה'),
   calendarSyncEnabled: z.boolean(),
   logoDriveFileId: z.string(),
@@ -60,22 +69,28 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     if (!user) return;
-    return listenBusinessSettings((value) => {
-      reset({
-        businessName: value.name,
-        phone: value.phone ?? '',
-        email: value.email ?? '',
-        address: value.address ?? '',
-        vatPercent: value.defaultVatRateBasisPoints === undefined ? '' : (value.defaultVatRateBasisPoints / 100).toFixed(2).replace(/\.?0+$/, ''),
-        calendarSyncEnabled: value.calendarSyncEnabled,
-        logoDriveFileId: value.logoDriveFileId ?? '',
-      });
-      setCalendarSyncApproved(value.calendarSyncEnabled);
-      setLoadingSettings(false);
-    }, (cause) => {
-      setError(cause.message);
-      setLoadingSettings(false);
-    });
+    return listenBusinessSettings(
+      (value) => {
+        reset({
+          businessName: value.name,
+          phone: value.phone ?? '',
+          email: value.email ?? '',
+          address: value.address ?? '',
+          vatPercent:
+            value.defaultVatRateBasisPoints === undefined
+              ? ''
+              : (value.defaultVatRateBasisPoints / 100).toFixed(2).replace(/\.?0+$/, ''),
+          calendarSyncEnabled: value.calendarSyncEnabled,
+          logoDriveFileId: value.logoDriveFileId ?? '',
+        });
+        setCalendarSyncApproved(value.calendarSyncEnabled);
+        setLoadingSettings(false);
+      },
+      (cause) => {
+        setError(cause.message);
+        setLoadingSettings(false);
+      },
+    );
   }, [user]);
 
   useEffect(() => {
@@ -93,7 +108,8 @@ export default function SettingsScreen() {
     setError('');
     setNotice('');
     try {
-      if (calendarSyncEnabled && !calendarSyncApproved) await requestGoogleAccessToken(CALENDAR_EVENTS_SCOPE);
+      if (calendarSyncEnabled && !calendarSyncApproved)
+        await requestGoogleAccessToken(CALENDAR_EVENTS_SCOPE);
       await saveBusinessSettings({
         name: values.businessName,
         phone: values.phone,
@@ -105,9 +121,11 @@ export default function SettingsScreen() {
         logoDriveFileId: values.logoDriveFileId || undefined,
       });
       setCalendarSyncApproved(calendarSyncEnabled);
-      setNotice(calendarSyncEnabled
-        ? 'ההגדרות נשמרו. כדי להעביר נסיעות ליומן Google, לחצו על ״סנכרון נסיעות עכשיו״.'
-        : 'ההגדרות נשמרו. שינוי מע״מ יחול רק על נסיעות חדשות.');
+      setNotice(
+        calendarSyncEnabled
+          ? 'ההגדרות נשמרו. כדי להעביר נסיעות ליומן Google, לחצו על ״סנכרון נסיעות עכשיו״.'
+          : 'ההגדרות נשמרו. שינוי מע״מ יחול רק על נסיעות חדשות.',
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'שמירת ההגדרות נכשלה');
     } finally {
@@ -146,12 +164,18 @@ export default function SettingsScreen() {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) throw new Error('יש לאשר גישה לתמונות כדי לבחור לוגו');
       }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.85, allowsEditing: false });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        base64: true,
+        quality: 0.85,
+        allowsEditing: false,
+      });
       if (result.canceled) return;
       const image = result.assets[0];
       if (!image?.base64) throw new Error('לא ניתן לקרוא את קובץ התמונה שנבחר');
       const mimeType = image.mimeType ?? 'image/jpeg';
-      if (mimeType !== 'image/png' && mimeType !== 'image/jpeg') throw new Error('יש לבחור לוגו בפורמט PNG או JPEG');
+      if (mimeType !== 'image/png' && mimeType !== 'image/jpeg')
+        throw new Error('יש לבחור לוגו בפורמט PNG או JPEG');
       setSaving(true);
       const token = await requestGoogleAccessToken(DRIVE_FILE_SCOPE);
       const fileId = await uploadLogoToDrive(token, image.base64, mimeType);
@@ -165,7 +189,13 @@ export default function SettingsScreen() {
   };
 
   if (!firebaseConfigured || loading || !user) {
-    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+    return (
+      <YStack flex={1} alignItems="center" justifyContent="center">
+        <Paragraph>
+          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+        </Paragraph>
+      </YStack>
+    );
   }
 
   return (
@@ -178,21 +208,44 @@ export default function SettingsScreen() {
           <Card elevate padding="$4" gap="$3">
             <H2>פרטי העסק</H2>
             <FormInput control={control} name="businessName" placeholder="שם העסק" />
-            <FormInput control={control} name="phone" placeholder="טלפון" keyboardType="phone-pad" />
-            <FormInput control={control} name="email" placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
+            <FormInput
+              control={control}
+              name="phone"
+              placeholder="טלפון"
+              keyboardType="phone-pad"
+            />
+            <FormInput
+              control={control}
+              name="email"
+              placeholder="אימייל"
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
             <FormInput control={control} name="address" placeholder="כתובת" />
           </Card>
           <Card elevate padding="$4" gap="$3">
             <H2>לוגו לדוחות PDF</H2>
-            <Paragraph color="$gray10">הלוגו יישמר ב־Google Drive של החשבון ויופיע בפינה הימנית העליונה של הדוח.</Paragraph>
-            <Button onPress={selectLogo} disabled={saving || loadingSettings}>בחירת לוגו</Button>
+            <Paragraph color="$gray10">
+              הלוגו יישמר ב־Google Drive של החשבון ויופיע בפינה הימנית העליונה של הדוח.
+            </Paragraph>
+            <Button onPress={selectLogo} disabled={saving || loadingSettings}>
+              בחירת לוגו
+            </Button>
             <Paragraph>{logoDriveFileId ? 'נבחר לוגו ב־Google Drive' : 'לא הוגדר לוגו'}</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
             <H2>הגדרות כספיות</H2>
             <Paragraph>שיעור מע״מ ברירת מחדל (%)</Paragraph>
-            <FormInput control={control} name="vatPercent" placeholder="לא מוגדר" keyboardType="decimal-pad" />
-            <Paragraph color="$gray10">יש להגדיר את שיעור המע״מ ואת תחולתו מול רואה החשבון. שיעור ריק משבית חישוב מע״מ; שינוי יחול רק על נסיעות חדשות או מחיר שאושר מחדש.</Paragraph>
+            <FormInput
+              control={control}
+              name="vatPercent"
+              placeholder="לא מוגדר"
+              keyboardType="decimal-pad"
+            />
+            <Paragraph color="$gray10">
+              יש להגדיר את שיעור המע״מ ואת תחולתו מול רואה החשבון. שיעור ריק משבית חישוב מע״מ; שינוי
+              יחול רק על נסיעות חדשות או מחיר שאושר מחדש.
+            </Paragraph>
             <Paragraph>מטבע: שקל חדש (₪) · עיגול: לאגורה הקרובה</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
@@ -225,11 +278,19 @@ export default function SettingsScreen() {
                 />
               </XStack>
             </XStack>
-            <Paragraph color="$gray10">העלאת הלוגו ל־Google Drive מאושרת בנפרד בעת בחירת הקובץ.</Paragraph>
-            {calendarSyncEnabled && calendarSyncApproved ? <Button onPress={syncCalendar} disabled={saving || loadingSettings}>סנכרון נסיעות עכשיו</Button> : null}
+            <Paragraph color="$gray10">
+              העלאת הלוגו ל־Google Drive מאושרת בנפרד בעת בחירת הקובץ.
+            </Paragraph>
+            {calendarSyncEnabled && calendarSyncApproved ? (
+              <Button onPress={syncCalendar} disabled={saving || loadingSettings}>
+                סנכרון נסיעות עכשיו
+              </Button>
+            ) : null}
           </Card>
           {loadingSettings ? <Paragraph>טוען הגדרות…</Paragraph> : null}
-          <Button theme="blue" onPress={handleSubmit(save)} disabled={saving || loadingSettings}>{saving ? 'שומר…' : 'שמירת הגדרות'}</Button>
+          <Button theme="blue" onPress={handleSubmit(save)} disabled={saving || loadingSettings}>
+            {saving ? 'שומר…' : 'שמירת הגדרות'}
+          </Button>
         </YStack>
       </ScrollView>
     </YStack>

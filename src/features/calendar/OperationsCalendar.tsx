@@ -27,11 +27,21 @@ const viewLabels: Record<CalendarView, string> = {
   month: 'חודש',
 };
 
-const dateLabel = (key: string) => new Date(`${key}T12:00:00.000Z`)
-  .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const dateLabel = (key: string) =>
+  new Date(`${key}T12:00:00.000Z`).toLocaleDateString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
-const monthLabel = (key: string) => new Date(`${key.slice(0, 7)}-01T12:00:00.000Z`)
-  .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', month: 'long', year: 'numeric' });
+const monthLabel = (key: string) =>
+  new Date(`${key.slice(0, 7)}-01T12:00:00.000Z`).toLocaleDateString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    month: 'long',
+    year: 'numeric',
+  });
 
 interface CalendarTripEvent extends ICalendarEventBase {
   trip: Trip;
@@ -114,12 +124,20 @@ export function OperationsCalendar({
   onVehicleFilterChange,
 }: OperationsCalendarProps) {
   const { width } = useWindowDimensions();
-  const periodLabel = view === 'month'
-    ? monthLabel(selectedDateKey)
-    : view === 'day'
-      ? dateLabel(selectedDateKey)
-      : `${dateLabel(visibleDates[0])} – ${dateLabel(visibleDates[visibleDates.length - 1])}`;
-  const statusOptions: StatusFilter[] = ['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'];
+  const periodLabel =
+    view === 'month'
+      ? monthLabel(selectedDateKey)
+      : view === 'day'
+        ? dateLabel(selectedDateKey)
+        : `${dateLabel(visibleDates[0])} – ${dateLabel(visibleDates[visibleDates.length - 1])}`;
+  const statusOptions: StatusFilter[] = [
+    'all',
+    'planned',
+    'confirmed',
+    'in_progress',
+    'completed',
+    'cancelled',
+  ];
   const visibleTrips = getVisibleCalendarTrips(visibleDates, tripsByDay, statusFilter);
   const events: CalendarTripEvent[] = Array.from(tripsByDay.values()).flatMap((trips) =>
     trips
@@ -132,19 +150,26 @@ export function OperationsCalendar({
       })),
   );
   const calendarMode = view === 'month' ? 'month' : view === 'week' ? 'week' : 'day';
-  const calendarHeight = width < 700
-    ? (view === 'month' ? 620 : 560)
-    : (view === 'month' ? 720 : 680);
+  const calendarHeight =
+    width < 700 ? (view === 'month' ? 620 : 560) : view === 'month' ? 720 : 680;
 
   return (
     <Card elevate padding="$4" gap="$4" direction="rtl">
-      <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2" direction="rtl">
+      <XStack
+        justifyContent="space-between"
+        alignItems="center"
+        flexWrap="wrap"
+        gap="$2"
+        direction="rtl"
+      >
         <Button onPress={() => onShift(-1)}>
           {view === 'month' ? 'החודש הקודם' : view === 'week' ? 'השבוע הקודם' : 'היום הקודם'}
         </Button>
         <YStack alignItems="center" gap="$1">
           <Paragraph fontWeight="700">{periodLabel}</Paragraph>
-          <Button size="$2" chromeless onPress={onToday}>היום</Button>
+          <Button size="$2" chromeless onPress={onToday}>
+            היום
+          </Button>
         </YStack>
         <Button onPress={() => onShift(1)}>
           {view === 'month' ? 'החודש הבא' : view === 'week' ? 'השבוע הבא' : 'היום הבא'}
@@ -152,19 +177,47 @@ export function OperationsCalendar({
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
         {(['day', 'week', 'month'] as CalendarView[]).map((value) => (
-          <Button key={value} size="$2" theme={view === value ? 'blue' : 'alt1'} onPress={() => onViewChange(value)}>
+          <Button
+            key={value}
+            size="$2"
+            theme={view === value ? 'blue' : 'alt1'}
+            onPress={() => onViewChange(value)}
+          >
             {viewLabels[value]}
           </Button>
         ))}
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
-        <RtlInput flex={1} minWidth={160} value={customerFilter} onChangeText={onCustomerFilterChange} placeholder="סינון לפי לקוח" />
-        <RtlInput flex={1} minWidth={160} value={driverFilter} onChangeText={onDriverFilterChange} placeholder="סינון לפי נהג" />
-        <RtlInput flex={1} minWidth={160} value={vehicleFilter} onChangeText={onVehicleFilterChange} placeholder="סינון לפי רכב" />
+        <RtlInput
+          flex={1}
+          minWidth={160}
+          value={customerFilter}
+          onChangeText={onCustomerFilterChange}
+          placeholder="סינון לפי לקוח"
+        />
+        <RtlInput
+          flex={1}
+          minWidth={160}
+          value={driverFilter}
+          onChangeText={onDriverFilterChange}
+          placeholder="סינון לפי נהג"
+        />
+        <RtlInput
+          flex={1}
+          minWidth={160}
+          value={vehicleFilter}
+          onChangeText={onVehicleFilterChange}
+          placeholder="סינון לפי רכב"
+        />
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
         {statusOptions.map((value) => (
-          <Button key={value} size="$2" theme={statusFilter === value ? 'blue' : 'alt1'} onPress={() => onStatusFilterChange(value)}>
+          <Button
+            key={value}
+            size="$2"
+            theme={statusFilter === value ? 'blue' : 'alt1'}
+            onPress={() => onStatusFilterChange(value)}
+          >
             {value === 'all' ? 'כל הסטטוסים' : statusLabels[value]}
           </Button>
         ))}
@@ -172,7 +225,9 @@ export function OperationsCalendar({
       <CalendarLegend />
       {view !== 'month' ? (
         <YStack gap="$2">
-          <Paragraph fontWeight="700">{view === 'day' ? 'נסיעות ביום זה' : 'נסיעות השבוע'}</Paragraph>
+          <Paragraph fontWeight="700">
+            {view === 'day' ? 'נסיעות ביום זה' : 'נסיעות השבוע'}
+          </Paragraph>
           {loading ? (
             <Paragraph>טוען נסיעות…</Paragraph>
           ) : visibleTrips.length ? (
@@ -185,15 +240,38 @@ export function OperationsCalendar({
                   accessibilityRole="button"
                   accessibilityLabel={`${trip.title}, ${label}`}
                   onPress={() => onSelectTrip(trip)}
-                  style={{ padding: 12, borderRadius: 8, borderWidth: 1, borderColor: appTheme.color.border }}
+                  style={{
+                    padding: 12,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: appTheme.color.border,
+                  }}
                 >
                   <XStack alignItems="center" gap="$2" direction="rtl">
-                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: statusColors[trip.status] }} />
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: statusColors[trip.status],
+                      }}
+                    />
                     <YStack flex={1} gap="$1">
-                      <Text style={{ color: appTheme.color.heading, fontWeight: '700', textAlign: 'right' }}>{trip.title}</Text>
-                      <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>{label}</Text>
+                      <Text
+                        style={{
+                          color: appTheme.color.heading,
+                          fontWeight: '700',
+                          textAlign: 'right',
+                        }}
+                      >
+                        {trip.title}
+                      </Text>
                       <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>
-                        {customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע'} · {statusLabels[trip.status]}
+                        {label}
+                      </Text>
+                      <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>
+                        {customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע'}{' '}
+                        · {statusLabels[trip.status]}
                       </Text>
                     </YStack>
                   </XStack>
@@ -205,7 +283,15 @@ export function OperationsCalendar({
           )}
         </YStack>
       ) : null}
-      <View style={{ width: '100%', overflow: 'hidden', borderRadius: 12, borderWidth: 1, borderColor: appTheme.color.border }}>
+      <View
+        style={{
+          width: '100%',
+          overflow: 'hidden',
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: appTheme.color.border,
+        }}
+      >
         <Calendar<CalendarTripEvent>
           events={events}
           height={calendarHeight}
@@ -226,7 +312,10 @@ export function OperationsCalendar({
           hourRowHeight={64}
           moreLabel="+ עוד {moreCount}"
           calendarContainerStyle={{ backgroundColor: appTheme.color.surface }}
-          headerContainerStyle={{ backgroundColor: appTheme.color.surface, borderBottomColor: appTheme.color.border }}
+          headerContainerStyle={{
+            backgroundColor: appTheme.color.surface,
+            borderBottomColor: appTheme.color.border,
+          }}
           headerContentStyle={{ backgroundColor: appTheme.color.surface }}
           hourStyle={{ color: appTheme.color.muted, fontSize: 12 }}
           calendarCellStyle={(date) => {
@@ -262,23 +351,51 @@ export function OperationsCalendar({
           renderCustomDateForMonth={(date) => {
             const key = dateKeyFromDate(date);
             const marker = markers[key];
-            const count = tripsByDay.get(key)?.filter((trip) => statusFilter === 'all' || trip.status === statusFilter).length ?? 0;
+            const count =
+              tripsByDay
+                .get(key)
+                ?.filter((trip) => statusFilter === 'all' || trip.status === statusFilter).length ??
+              0;
             const isSelected = key === selectedDateKey;
             const isToday = key === dateKeyFromDate(new Date());
             return (
               <Pressable
                 onPress={() => onSelectDate(key)}
                 accessibilityRole="button"
-                style={{ width: '100%', alignItems: 'center', paddingHorizontal: 2, paddingVertical: 4, gap: 2 }}
+                style={{
+                  width: '100%',
+                  alignItems: 'center',
+                  paddingHorizontal: 2,
+                  paddingVertical: 4,
+                  gap: 2,
+                }}
               >
-                <Text style={{ color: isSelected || isToday ? appTheme.color.accent : appTheme.color.heading, fontWeight: isSelected || isToday ? '700' : '400', fontSize: 15 }}>
+                <Text
+                  style={{
+                    color: isSelected || isToday ? appTheme.color.accent : appTheme.color.heading,
+                    fontWeight: isSelected || isToday ? '700' : '400',
+                    fontSize: 15,
+                  }}
+                >
                   {Number(key.slice(8, 10))}
                 </Text>
-                {marker?.isShabbat ? <Text numberOfLines={1} style={{ color: appTheme.color.gray9, fontSize: 10 }}>שבת</Text> : null}
+                {marker?.isShabbat ? (
+                  <Text numberOfLines={1} style={{ color: appTheme.color.gray9, fontSize: 10 }}>
+                    שבת
+                  </Text>
+                ) : null}
                 {marker?.holidayNames.slice(0, 1).map((holiday) => (
-                  <Text key={holiday} numberOfLines={1} style={{ color: appTheme.color.gray9, fontSize: 10 }}>{holiday}</Text>
+                  <Text
+                    key={holiday}
+                    numberOfLines={1}
+                    style={{ color: appTheme.color.gray9, fontSize: 10 }}
+                  >
+                    {holiday}
+                  </Text>
                 ))}
-                {count > 0 ? <Text style={{ color: appTheme.color.accent, fontSize: 11 }}>{count} נסיעות</Text> : null}
+                {count > 0 ? (
+                  <Text style={{ color: appTheme.color.accent, fontSize: 11 }}>{count} נסיעות</Text>
+                ) : null}
               </Pressable>
             );
           }}

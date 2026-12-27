@@ -7,26 +7,40 @@ afterEach(() => {
 
 describe('Google Drive errors', () => {
   it('explains how to enable Drive API when the API is disabled', async () => {
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(new Response('logo data'))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        error: {
-          code: 403,
-          message: 'Google Drive API has not been used in project 765402192991 before or it is disabled.',
-        },
-      }), { status: 403 })));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('logo data'))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 403,
+                message:
+                  'Google Drive API has not been used in project 765402192991 before or it is disabled.',
+              },
+            }),
+            { status: 403 },
+          ),
+        ),
+    );
 
-    await expect(uploadLogoToDrive('token', 'aGVsbG8=', 'image/png'))
-      .rejects.toThrow('https://console.cloud.google.com/apis/library/drive.googleapis.com?project=765402192991');
+    await expect(uploadLogoToDrive('token', 'aGVsbG8=', 'image/png')).rejects.toThrow(
+      'https://console.cloud.google.com/apis/library/drive.googleapis.com?project=765402192991',
+    );
   });
 
   it('sends logo metadata and image bytes as multipart/related', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response('logo bytes'))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'logo-id' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }));
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: 'logo-id' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(uploadLogoToDrive('token', 'bG9nbw==', 'image/png')).resolves.toBe('logo-id');

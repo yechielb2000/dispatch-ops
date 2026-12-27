@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { findTripAssignmentConflicts } from './conflicts';
 import type { Trip } from './trip';
 
-const trip = (id: string, start: string, end: string, status: Trip['status'] = 'confirmed'): Trip => ({
+const trip = (
+  id: string,
+  start: string,
+  end: string,
+  status: Trip['status'] = 'confirmed',
+): Trip => ({
   id,
   title: id,
   customerId: 'customer-1',

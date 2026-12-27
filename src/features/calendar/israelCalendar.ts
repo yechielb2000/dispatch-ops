@@ -12,7 +12,8 @@ const dateKeyFromDate = (date: Date) => {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(date);
-  const part = (type: 'year' | 'month' | 'day') => parts.find((value) => value.type === type)?.value ?? '';
+  const part = (type: 'year' | 'month' | 'day') =>
+    parts.find((value) => value.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 
@@ -22,8 +23,15 @@ const isValidDateKey = (value: string) => {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
-export const getIsraelCalendarMarkers = (startDate: string, endExclusiveDate: string): Record<string, IsraelDayMarker> => {
-  if (!isValidDateKey(startDate) || !isValidDateKey(endExclusiveDate) || endExclusiveDate <= startDate) {
+export const getIsraelCalendarMarkers = (
+  startDate: string,
+  endExclusiveDate: string,
+): Record<string, IsraelDayMarker> => {
+  if (
+    !isValidDateKey(startDate) ||
+    !isValidDateKey(endExclusiveDate) ||
+    endExclusiveDate <= startDate
+  ) {
     throw new Error('Calendar range must be a valid, increasing ISO date range');
   }
   const markers: Record<string, IsraelDayMarker> = {};

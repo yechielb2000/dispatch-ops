@@ -5,7 +5,9 @@ describe('Israel calendar markers', () => {
   it('marks Shabbat and Israeli holidays in Gregorian date ranges', () => {
     const markers = getIsraelCalendarMarkers('2026-09-11', '2026-09-14');
     expect(markers['2026-09-12']?.isShabbat).toBe(true);
-    expect(markers['2026-09-12']?.holidayNames.some((name) => name.includes('רֹאשׁ הַשָּׁנָה'))).toBe(true);
+    expect(markers['2026-09-12']?.holidayNames.some((name) => name.includes('רֹאשׁ הַשָּׁנָה'))).toBe(
+      true,
+    );
     expect(markers['2026-09-11']?.holidayNames.length).toBeGreaterThan(0);
     expect(markers['2026-09-13']?.isShabbat).toBe(false);
   });

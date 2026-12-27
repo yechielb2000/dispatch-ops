@@ -5,7 +5,9 @@ function LegendItem({ color, label }: { color: string; label: string }) {
   return (
     <XStack alignItems="center" gap="$2">
       <YStack width={14} height={14} borderRadius={4} backgroundColor={color} />
-      <Paragraph color="$gray11" fontSize="$2">{label}</Paragraph>
+      <Paragraph color="$gray11" fontSize="$2">
+        {label}
+      </Paragraph>
     </XStack>
   );
 }

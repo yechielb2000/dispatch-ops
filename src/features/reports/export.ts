@@ -7,13 +7,15 @@ import type { ReportColumn, ReportRow } from './reportData';
 import { formatIlsAgorot } from '../finance/money';
 
 const escapeCsv = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
-const escapeHtml = (value: string | number) => String(value)
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
-const safeName = (value: string) => value.replace(/[^\w\u0590-\u05FF-]+/g, '-').replace(/^-|-$/g, '') || 'report';
+const escapeHtml = (value: string | number) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+const safeName = (value: string) =>
+  value.replace(/[^\w\u0590-\u05FF-]+/g, '-').replace(/^-|-$/g, '') || 'report';
 
 const downloadWeb = (content: BlobPart, mimeType: string, fileName: string) => {
   const blob = new Blob([content], { type: mimeType });
@@ -27,11 +29,15 @@ const downloadWeb = (content: BlobPart, mimeType: string, fileName: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
-const shareNativeFile = async (name: string, content: string, encoding: FileSystem.EncodingType) => {
+const shareNativeFile = async (
+  name: string,
+  content: string,
+  encoding: FileSystem.EncodingType,
+) => {
   if (!FileSystem.documentDirectory) throw new Error('לא ניתן ליצור קובץ במכשיר זה');
   const uri = `${FileSystem.documentDirectory}${name}`;
   await FileSystem.writeAsStringAsync(uri, content, { encoding });
-  if (!await Sharing.isAvailableAsync()) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
+  if (!(await Sharing.isAvailableAsync())) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
   await Sharing.shareAsync(uri);
 };
 
@@ -62,13 +68,19 @@ export const exportXlsx = async (
     columns.map((column) => column.label),
     ...rows.map((row) => columns.map((column) => row[column.key] ?? '')),
   ]);
-  sheet['!cols'] = columns.map((column) => ({ wch: Math.max(14, Math.min(34, column.label.length + 4)) }));
+  sheet['!cols'] = columns.map((column) => ({
+    wch: Math.max(14, Math.min(34, column.label.length + 4)),
+  }));
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, sheet, 'דוח');
   const fileName = `${safeName(title)}.xlsx`;
   if (Platform.OS === 'web') {
     const output = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-    downloadWeb(output, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', fileName);
+    downloadWeb(
+      output,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      fileName,
+    );
     return;
   }
   const output = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' });
@@ -83,13 +95,25 @@ export const exportPdf = async (
   rows: ReportRow[],
   logoDataUrl?: string,
 ) => {
-  const header = columns.map((column) => `<th>${escapeHtml(column.label.replace(' (אגורות)', ''))}</th>`).join('');
-  const body = rows.map((row) => `<tr>${columns.map((column) => {
-    const value = row[column.key] ?? '';
-    const displayValue = column.moneyAgorot && typeof value === 'number' ? formatIlsAgorot(value) : value;
-    return `<td>${escapeHtml(displayValue)}</td>`;
-  }).join('')}</tr>`).join('');
-  const logo = logoDataUrl ? `<img class="logo" src="${escapeHtml(logoDataUrl)}" alt="business logo">` : '';
+  const header = columns
+    .map((column) => `<th>${escapeHtml(column.label.replace(' (אגורות)', ''))}</th>`)
+    .join('');
+  const body = rows
+    .map(
+      (row) =>
+        `<tr>${columns
+          .map((column) => {
+            const value = row[column.key] ?? '';
+            const displayValue =
+              column.moneyAgorot && typeof value === 'number' ? formatIlsAgorot(value) : value;
+            return `<td>${escapeHtml(displayValue)}</td>`;
+          })
+          .join('')}</tr>`,
+    )
+    .join('');
+  const logo = logoDataUrl
+    ? `<img class="logo" src="${escapeHtml(logoDataUrl)}" alt="business logo">`
+    : '';
   const html = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
     @page{size:A4 landscape;margin:18mm 14mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#343A40;background:#fff;margin:0;direction:rtl}
     .report-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px;padding-bottom:12px;border-bottom:2px solid #DEE2E6}
@@ -108,6 +132,6 @@ export const exportPdf = async (
     return;
   }
   const file = await Print.printToFileAsync({ html });
-  if (!await Sharing.isAvailableAsync()) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
+  if (!(await Sharing.isAvailableAsync())) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
   await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: '.pdf' });
 };

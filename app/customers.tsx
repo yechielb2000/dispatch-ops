@@ -6,7 +6,16 @@ import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
-import { Customer, CustomerInput, CustomerTrip, createCustomer, listenCustomers, listenCustomerTrips, setCustomerActive, updateCustomer } from '../src/features/customers/repository';
+import {
+  Customer,
+  CustomerInput,
+  CustomerTrip,
+  createCustomer,
+  listenCustomers,
+  listenCustomerTrips,
+  setCustomerActive,
+  updateCustomer,
+} from '../src/features/customers/repository';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { PageHeader } from '../src/ui/PageHeader';
 import { FormInput } from '../src/ui/FormInput';
@@ -24,15 +33,22 @@ const customerSchema = z.object({
   notes: z.string(),
 });
 type CustomerFormValues = z.infer<typeof customerSchema>;
-const emptyCustomer: CustomerFormValues = { name: '', phone: '', email: '', address: '', notes: '' };
+const emptyCustomer: CustomerFormValues = {
+  name: '',
+  phone: '',
+  email: '',
+  address: '',
+  notes: '',
+};
 
-const customerStatusLabel = (status: string) => ({
-  planned: 'מתוכננת',
-  confirmed: 'מאושרת',
-  in_progress: 'בביצוע',
-  completed: 'הושלמה',
-  cancelled: 'בוטלה',
-}[status] ?? status);
+const customerStatusLabel = (status: string) =>
+  ({
+    planned: 'מתוכננת',
+    confirmed: 'מאושרת',
+    in_progress: 'בביצוע',
+    completed: 'הושלמה',
+    cancelled: 'בוטלה',
+  })[status] ?? status;
 
 export default function CustomersScreen() {
   const router = useRouter();
@@ -53,10 +69,17 @@ export default function CustomersScreen() {
   const [saving, setSaving] = useState(false);
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) ?? null;
-  const visibleCustomers = useMemo(() => customers.filter((customer) =>
-    customer.isActive === (filter === 'active') &&
-    customer.name.toLocaleLowerCase('he-IL').includes(search.trim().toLocaleLowerCase('he-IL')),
-  ), [customers, filter, search]);
+  const visibleCustomers = useMemo(
+    () =>
+      customers.filter(
+        (customer) =>
+          customer.isActive === (filter === 'active') &&
+          customer.name
+            .toLocaleLowerCase('he-IL')
+            .includes(search.trim().toLocaleLowerCase('he-IL')),
+      ),
+    [customers, filter, search],
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -68,7 +91,9 @@ export default function CustomersScreen() {
       setCustomerTrips([]);
       return;
     }
-    return listenCustomerTrips(selectedCustomerId, setCustomerTrips, (cause) => setError(cause.message));
+    return listenCustomerTrips(selectedCustomerId, setCustomerTrips, (cause) =>
+      setError(cause.message),
+    );
   }, [selectedCustomerId]);
 
   useEffect(() => {
@@ -132,7 +157,13 @@ export default function CustomersScreen() {
   };
 
   if (!firebaseConfigured || loading || !user) {
-    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+    return (
+      <YStack flex={1} alignItems="center" justifyContent="center">
+        <Paragraph>
+          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+        </Paragraph>
+      </YStack>
+    );
   }
 
   return (
@@ -143,46 +174,105 @@ export default function CustomersScreen() {
           <Card elevate padding="$4" gap="$3">
             <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
               <H2>{filter === 'active' ? 'לקוחות פעילים' : 'לקוחות בארכיון'}</H2>
-              <Button theme="blue" onPress={openNewCustomer}>＋ לקוח חדש</Button>
+              <Button theme="blue" onPress={openNewCustomer}>
+                ＋ לקוח חדש
+              </Button>
             </XStack>
             <RtlInput value={search} onChangeText={setSearch} placeholder="חיפוש לפי שם" />
             <XStack gap="$2">
-              <Button theme={filter === 'active' ? 'blue' : 'alt1'} onPress={() => setFilter('active')}>פעילים</Button>
-              <Button theme={filter === 'inactive' ? 'blue' : 'alt1'} onPress={() => setFilter('inactive')}>ארכיון</Button>
+              <Button
+                theme={filter === 'active' ? 'blue' : 'alt1'}
+                onPress={() => setFilter('active')}
+              >
+                פעילים
+              </Button>
+              <Button
+                theme={filter === 'inactive' ? 'blue' : 'alt1'}
+                onPress={() => setFilter('inactive')}
+              >
+                ארכיון
+              </Button>
             </XStack>
             {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-            {visibleCustomers.length === 0
-              ? <Paragraph color="$gray10">{search ? 'לא נמצאו לקוחות מתאימים' : 'אין לקוחות להצגה'}</Paragraph>
-              : visibleCustomers.map((customer) => (
-                <XStack key={customer.id} justifyContent="space-between" alignItems="center" padding="$3" borderBottomWidth={1} borderColor="$gray4" onPress={() => setSelectedCustomerId(customer.id)}>
+            {visibleCustomers.length === 0 ? (
+              <Paragraph color="$gray10">
+                {search ? 'לא נמצאו לקוחות מתאימים' : 'אין לקוחות להצגה'}
+              </Paragraph>
+            ) : (
+              visibleCustomers.map((customer) => (
+                <XStack
+                  key={customer.id}
+                  justifyContent="space-between"
+                  alignItems="center"
+                  padding="$3"
+                  borderBottomWidth={1}
+                  borderColor="$gray4"
+                  onPress={() => setSelectedCustomerId(customer.id)}
+                >
                   <YStack flex={1}>
                     <Paragraph fontWeight="700">{customer.name}</Paragraph>
-                    <Paragraph color="$gray10">{[customer.phone, customer.email].filter(Boolean).join(' · ') || 'אין פרטי קשר'}</Paragraph>
+                    <Paragraph color="$gray10">
+                      {[customer.phone, customer.email].filter(Boolean).join(' · ') ||
+                        'אין פרטי קשר'}
+                    </Paragraph>
                   </YStack>
-                  <Button size="$2" onPress={() => openEditCustomer(customer)}>עריכה</Button>
+                  <Button size="$2" onPress={() => openEditCustomer(customer)}>
+                    עריכה
+                  </Button>
                 </XStack>
-              ))}
+              ))
+            )}
           </Card>
         </YStack>
       </ScrollView>
 
-      <Modal visible={formOpen} transparent animationType="fade" onRequestClose={() => setFormOpen(false)}>
-        <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
-          <ScrollView style={{ width: '100%', maxWidth: 560, maxHeight: '92%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
+      <Modal
+        visible={formOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFormOpen(false)}
+      >
+        <YStack
+          flex={1}
+          backgroundColor="rgba(15,23,42,0.48)"
+          alignItems="center"
+          justifyContent="center"
+          padding="$3"
+        >
+          <ScrollView
+            style={{ width: '100%', maxWidth: 560, maxHeight: '92%' }}
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            keyboardShouldPersistTaps="handled"
+          >
             <Card elevate padding="$4" gap="$3" width="100%">
               <XStack justifyContent="space-between" alignItems="center">
                 <H2>{editingCustomerId ? 'עריכת לקוח' : 'לקוח חדש'}</H2>
-                <Button chromeless onPress={() => setFormOpen(false)}>סגירה</Button>
+                <Button chromeless onPress={() => setFormOpen(false)}>
+                  סגירה
+                </Button>
               </XStack>
               <FormInput control={control} name="name" placeholder="שם הלקוח" />
-              <FormInput control={control} name="phone" placeholder="טלפון" keyboardType="phone-pad" />
-              <FormInput control={control} name="email" placeholder="אימייל" keyboardType="email-address" autoCapitalize="none" />
+              <FormInput
+                control={control}
+                name="phone"
+                placeholder="טלפון"
+                keyboardType="phone-pad"
+              />
+              <FormInput
+                control={control}
+                name="email"
+                placeholder="אימייל"
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
               <FormInput control={control} name="address" placeholder="כתובת" />
               <FormInput control={control} name="notes" placeholder="הערות" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
-                <Button theme="blue" onPress={handleSubmit(saveCustomer)} disabled={saving}>{saving ? 'שומר…' : 'שמירה'}</Button>
+                <Button theme="blue" onPress={handleSubmit(saveCustomer)} disabled={saving}>
+                  {saving ? 'שומר…' : 'שמירה'}
+                </Button>
                 <Button onPress={() => setFormOpen(false)}>ביטול</Button>
               </XStack>
             </Card>
@@ -190,20 +280,44 @@ export default function CustomersScreen() {
         </YStack>
       </Modal>
 
-      <Modal visible={Boolean(selectedCustomer)} transparent animationType="fade" onRequestClose={() => setSelectedCustomerId(null)}>
+      <Modal
+        visible={Boolean(selectedCustomer)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedCustomerId(null)}
+      >
         {selectedCustomer ? (
-          <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
-            <ScrollView style={{ width: '100%', maxWidth: 600, maxHeight: '92%' }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          <YStack
+            flex={1}
+            backgroundColor="rgba(15,23,42,0.48)"
+            alignItems="center"
+            justifyContent="center"
+            padding="$3"
+          >
+            <ScrollView
+              style={{ width: '100%', maxWidth: 600, maxHeight: '92%' }}
+              contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            >
               <Card elevate padding="$4" gap="$3" width="100%">
                 <XStack justifyContent="space-between" alignItems="center">
                   <H2>פרטי לקוח</H2>
-                  <Button chromeless onPress={() => setSelectedCustomerId(null)}>סגירה</Button>
+                  <Button chromeless onPress={() => setSelectedCustomerId(null)}>
+                    סגירה
+                  </Button>
                 </XStack>
                 <H2>{selectedCustomer.name}</H2>
-                {selectedCustomer.phone ? <Paragraph>טלפון: {selectedCustomer.phone}</Paragraph> : null}
-                {selectedCustomer.email ? <Paragraph>אימייל: {selectedCustomer.email}</Paragraph> : null}
-                {selectedCustomer.address ? <Paragraph>כתובת: {selectedCustomer.address}</Paragraph> : null}
-                {selectedCustomer.notes ? <Paragraph>הערות: {selectedCustomer.notes}</Paragraph> : null}
+                {selectedCustomer.phone ? (
+                  <Paragraph>טלפון: {selectedCustomer.phone}</Paragraph>
+                ) : null}
+                {selectedCustomer.email ? (
+                  <Paragraph>אימייל: {selectedCustomer.email}</Paragraph>
+                ) : null}
+                {selectedCustomer.address ? (
+                  <Paragraph>כתובת: {selectedCustomer.address}</Paragraph>
+                ) : null}
+                {selectedCustomer.notes ? (
+                  <Paragraph>הערות: {selectedCustomer.notes}</Paragraph>
+                ) : null}
                 <XStack flexWrap="wrap" gap="$2">
                   <Button onPress={() => openEditCustomer(selectedCustomer)}>עריכת פרטים</Button>
                   <Button onPress={() => toggleCustomerActive(selectedCustomer)} disabled={saving}>
@@ -211,16 +325,19 @@ export default function CustomersScreen() {
                   </Button>
                 </XStack>
                 <H2>היסטוריית נסיעות ({customerTrips.length})</H2>
-                {customerTrips.length === 0
-                  ? <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>
-                  : customerTrips.map((trip) => (
+                {customerTrips.length === 0 ? (
+                  <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>
+                ) : (
+                  customerTrips.map((trip) => (
                     <YStack key={trip.id} padding="$2" borderBottomWidth={1} borderColor="$gray4">
                       <Paragraph fontWeight="700">{trip.title || 'נסיעה'}</Paragraph>
                       <Paragraph color="$gray10">
-                        {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} · {customerStatusLabel(trip.status)}
+                        {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} ·{' '}
+                        {customerStatusLabel(trip.status)}
                       </Paragraph>
                     </YStack>
-                  ))}
+                  ))
+                )}
               </Card>
             </ScrollView>
           </YStack>

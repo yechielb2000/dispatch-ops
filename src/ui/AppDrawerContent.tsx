@@ -50,7 +50,11 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           <Paragraph color={appTheme.color.muted} fontSize="$2" numberOfLines={1} textAlign="right">
             {user?.displayName || user?.email || ''}
           </Paragraph>
-          {logoutError ? <Paragraph color={appTheme.color.danger} fontSize="$2">{logoutError}</Paragraph> : null}
+          {logoutError ? (
+            <Paragraph color={appTheme.color.danger} fontSize="$2">
+              {logoutError}
+            </Paragraph>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="יציאה מהמערכת"

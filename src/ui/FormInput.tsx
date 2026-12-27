@@ -1,15 +1,28 @@
 import type { ComponentProps } from 'react';
-import { useController, type Control, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+import {
+  useController,
+  type Control,
+  type FieldPathByValue,
+  type FieldValues,
+} from 'react-hook-form';
 import { Paragraph, YStack } from 'tamagui';
 import { RtlInput } from './RtlInput';
 
-type Props<T extends FieldValues> = Omit<ComponentProps<typeof RtlInput>, 'value' | 'onChangeText' | 'onBlur'> & {
+type Props<T extends FieldValues> = Omit<
+  ComponentProps<typeof RtlInput>,
+  'value' | 'onChangeText' | 'onBlur'
+> & {
   control: Control<T>;
   name: FieldPathByValue<T, string>;
   onValueChange?: (value: string) => void;
 };
 
-export function FormInput<T extends FieldValues>({ control, name, onValueChange, ...inputProps }: Props<T>) {
+export function FormInput<T extends FieldValues>({
+  control,
+  name,
+  onValueChange,
+  ...inputProps
+}: Props<T>) {
   const { field, fieldState } = useController({ control, name });
 
   return (
@@ -23,7 +36,9 @@ export function FormInput<T extends FieldValues>({ control, name, onValueChange,
         }}
         onBlur={field.onBlur}
       />
-      {fieldState.error?.message ? <Paragraph color="$red10">{fieldState.error.message}</Paragraph> : null}
+      {fieldState.error?.message ? (
+        <Paragraph color="$red10">{fieldState.error.message}</Paragraph>
+      ) : null}
     </YStack>
   );
 }

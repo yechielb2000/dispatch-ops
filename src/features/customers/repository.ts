@@ -1,4 +1,14 @@
-import { addDoc, collection, doc, onSnapshot, orderBy, query, Timestamp, updateDoc, where } from 'firebase/firestore';
+import {
+  addDoc,
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  Timestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import type { TripStatus } from '../calendar/trip';
 
@@ -27,7 +37,13 @@ export interface CustomerTrip {
   status: TripStatus;
 }
 
-const tripStatuses: TripStatus[] = ['planned', 'confirmed', 'in_progress', 'completed', 'cancelled'];
+const tripStatuses: TripStatus[] = [
+  'planned',
+  'confirmed',
+  'in_progress',
+  'completed',
+  'cancelled',
+];
 
 const customerFields = (input: CustomerInput) => ({
   name: input.name.trim(),
@@ -38,52 +54,80 @@ const customerFields = (input: CustomerInput) => ({
 });
 
 export const listenCustomers = (next: (items: Customer[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'customers'), orderBy('name')), (snapshot) =>
-    next(snapshot.docs.map((customerDoc) => {
-      const data = customerDoc.data();
-      return {
-        id: customerDoc.id,
-        name: String(data.name ?? ''),
-        phone: typeof data.phone === 'string' ? data.phone : undefined,
-        email: typeof data.email === 'string' ? data.email : undefined,
-        address: typeof data.address === 'string' ? data.address : undefined,
-        notes: typeof data.notes === 'string' ? data.notes : undefined,
-        isActive: typeof data.isActive === 'boolean' ? data.isActive : data.active !== false,
-      };
-    })),
+  onSnapshot(
+    query(collection(db, 'customers'), orderBy('name')),
+    (snapshot) =>
+      next(
+        snapshot.docs.map((customerDoc) => {
+          const data = customerDoc.data();
+          return {
+            id: customerDoc.id,
+            name: String(data.name ?? ''),
+            phone: typeof data.phone === 'string' ? data.phone : undefined,
+            email: typeof data.email === 'string' ? data.email : undefined,
+            address: typeof data.address === 'string' ? data.address : undefined,
+            notes: typeof data.notes === 'string' ? data.notes : undefined,
+            isActive: typeof data.isActive === 'boolean' ? data.isActive : data.active !== false,
+          };
+        }),
+      ),
     fail,
   );
 
-export const listenCustomerTrips = (customerId: string, next: (items: CustomerTrip[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'trips'), where('customerId', '==', customerId)), (snapshot) => {
-    const trips: CustomerTrip[] = [];
-    for (const tripDoc of snapshot.docs) {
-      const data = tripDoc.data();
-      if (!(data.startAt instanceof Timestamp)) {
-        fail(new Error(`Trip ${tripDoc.id} has no valid startAt timestamp`));
-        return;
+export const listenCustomerTrips = (
+  customerId: string,
+  next: (items: CustomerTrip[]) => void,
+  fail: (error: Error) => void,
+) =>
+  onSnapshot(
+    query(collection(db, 'trips'), where('customerId', '==', customerId)),
+    (snapshot) => {
+      const trips: CustomerTrip[] = [];
+      for (const tripDoc of snapshot.docs) {
+        const data = tripDoc.data();
+        if (!(data.startAt instanceof Timestamp)) {
+          fail(new Error(`Trip ${tripDoc.id} has no valid startAt timestamp`));
+          return;
+        }
+        if (
+          data.status !== undefined &&
+          (typeof data.status !== 'string' || !tripStatuses.includes(data.status as TripStatus))
+        ) {
+          fail(new Error(`Trip ${tripDoc.id} has an invalid status`));
+          return;
+        }
+        const status = (data.status as TripStatus | undefined) ?? 'planned';
+        trips.push({
+          id: tripDoc.id,
+          title: String(data.title ?? 'נסיעה'),
+          startAt: data.startAt.toDate(),
+          status,
+        });
       }
-      if (data.status !== undefined && (typeof data.status !== 'string' || !tripStatuses.includes(data.status as TripStatus))) {
-        fail(new Error(`Trip ${tripDoc.id} has an invalid status`));
-        return;
-      }
-      const status = (data.status as TripStatus | undefined) ?? 'planned';
-      trips.push({ id: tripDoc.id, title: String(data.title ?? 'נסיעה'), startAt: data.startAt.toDate(), status });
-    }
-    trips.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
-    next(trips);
-  }, fail);
+      trips.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
+      next(trips);
+    },
+    fail,
+  );
 
 export const createCustomer = async (input: CustomerInput) => {
   validateCustomer(input);
   const now = Timestamp.now();
-  return addDoc(collection(db, 'customers'), { ...customerFields(input), isActive: true, createdAt: now, updatedAt: now });
+  return addDoc(collection(db, 'customers'), {
+    ...customerFields(input),
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  });
 };
 
 export const updateCustomer = async (id: string, input: CustomerInput) => {
   validateDocumentId(id, 'Customer');
   validateCustomer(input);
-  await updateDoc(doc(db, 'customers', id), { ...customerFields(input), updatedAt: Timestamp.now() });
+  await updateDoc(doc(db, 'customers', id), {
+    ...customerFields(input),
+    updatedAt: Timestamp.now(),
+  });
 };
 
 export const setCustomerActive = async (id: string, isActive: boolean) => {

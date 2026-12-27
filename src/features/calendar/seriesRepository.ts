@@ -1,11 +1,31 @@
-import { collection, doc, onSnapshot, orderBy, query, runTransaction, Timestamp, updateDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  Timestamp,
+  updateDoc,
+} from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { findTripAssignmentConflicts } from './conflicts';
-import { createTrip, getTripsBetween, getTripsForSeries, TripConflictError, updateTripStatus } from './repository';
+import {
+  createTrip,
+  getTripsBetween,
+  getTripsForSeries,
+  TripConflictError,
+  updateTripStatus,
+} from './repository';
 import { editTrip } from './repository';
 import type { NewTrip, SaveTripOptions } from './repository';
 import { generateOccurrenceDates } from './recurrence';
-import type { TripSeries, CreateTripSeriesInput, SeriesEditScope, TripSeriesTemplate } from './recurrence';
+import type {
+  TripSeries,
+  CreateTripSeriesInput,
+  SeriesEditScope,
+  TripSeriesTemplate,
+} from './recurrence';
 import type { Trip } from './trip';
 import type { TripAssignmentConflict } from './conflicts';
 import { parseJerusalemDateTime } from '../../lib/dateTime';
@@ -13,7 +33,10 @@ import { parseJerusalemDateTime } from '../../lib/dateTime';
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 const isWeekdayArray = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 6);
+  Array.isArray(value) &&
+  value.every(
+    (item) => typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 6,
+  );
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isPositiveInteger = (value: unknown): value is number =>
@@ -21,7 +44,10 @@ const isPositiveInteger = (value: unknown): value is number =>
 
 const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => {
   if (
-    (value.frequency !== 'DAILY' && value.frequency !== 'WEEKLY' && value.frequency !== 'MONTHLY' && value.frequency !== 'CUSTOM') ||
+    (value.frequency !== 'DAILY' &&
+      value.frequency !== 'WEEKLY' &&
+      value.frequency !== 'MONTHLY' &&
+      value.frequency !== 'CUSTOM') ||
     !isPositiveInteger(value.interval) ||
     typeof value.startDate !== 'string' ||
     typeof value.endDate !== 'string' ||
@@ -34,7 +60,8 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
     !(value.createdAt instanceof Timestamp) ||
     !(value.updatedAt instanceof Timestamp) ||
     !isRecord(value.template)
-  ) throw new Error(`Trip series ${id} has invalid data`);
+  )
+    throw new Error(`Trip series ${id} has invalid data`);
   const weekdays = value.weekdays;
   const template = value.template;
   if (
@@ -46,16 +73,17 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
     typeof template.driverCostAgorot !== 'number' ||
     !Number.isSafeInteger(template.driverCostAgorot) ||
     template.driverCostAgorot < 0 ||
-    (template.vatRateBasisPoints !== undefined && (
-      typeof template.vatRateBasisPoints !== 'number' ||
-      !Number.isSafeInteger(template.vatRateBasisPoints) ||
-      template.vatRateBasisPoints < 0 ||
-      template.vatRateBasisPoints > 10_000
-    ))
-  ) throw new Error(`Trip series ${id} has invalid template data`);
+    (template.vatRateBasisPoints !== undefined &&
+      (typeof template.vatRateBasisPoints !== 'number' ||
+        !Number.isSafeInteger(template.vatRateBasisPoints) ||
+        template.vatRateBasisPoints < 0 ||
+        template.vatRateBasisPoints > 10_000))
+  )
+    throw new Error(`Trip series ${id} has invalid template data`);
   const optionalString = (key: string) => {
     const item = template[key];
-    if (item !== undefined && typeof item !== 'string') throw new Error(`Trip series ${id} has invalid template ${key}`);
+    if (item !== undefined && typeof item !== 'string')
+      throw new Error(`Trip series ${id} has invalid template ${key}`);
     return item;
   };
   return {
@@ -80,7 +108,9 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
       vehicleId: optionalString('vehicleId'),
       customerPriceAgorot: template.customerPriceAgorot,
       driverCostAgorot: template.driverCostAgorot,
-      ...(typeof template.vatRateBasisPoints === 'number' ? { vatRateBasisPoints: template.vatRateBasisPoints } : {}),
+      ...(typeof template.vatRateBasisPoints === 'number'
+        ? { vatRateBasisPoints: template.vatRateBasisPoints }
+        : {}),
       notes: optionalString('notes'),
     },
     isActive: value.isActive,
@@ -90,12 +120,22 @@ const parseSeries = (id: string, value: Record<string, unknown>): TripSeries => 
 };
 
 const validateSeriesInput = (input: CreateTripSeriesInput) => {
-  if (!input.template.customerId || !input.template.title.trim()) throw new Error('Trip series needs a customer and title');
-  if (input.template.customerId.includes('/') || input.template.driverId?.includes('/') || input.template.vehicleId?.includes('/')) {
+  if (!input.template.customerId || !input.template.title.trim())
+    throw new Error('Trip series needs a customer and title');
+  if (
+    input.template.customerId.includes('/') ||
+    input.template.driverId?.includes('/') ||
+    input.template.vehicleId?.includes('/')
+  ) {
     throw new Error('Trip series contains an invalid linked record ID');
   }
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime)) throw new Error('Trip series has an invalid local start time');
-  if (!Number.isSafeInteger(input.durationMinutes) || input.durationMinutes < 1 || input.durationMinutes > 1440) {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime))
+    throw new Error('Trip series has an invalid local start time');
+  if (
+    !Number.isSafeInteger(input.durationMinutes) ||
+    input.durationMinutes < 1 ||
+    input.durationMinutes > 1440
+  ) {
     throw new Error('Trip duration must be between 1 and 1440 minutes');
   }
   if (
@@ -103,12 +143,12 @@ const validateSeriesInput = (input: CreateTripSeriesInput) => {
     input.template.customerPriceAgorot < 0 ||
     !Number.isSafeInteger(input.template.driverCostAgorot) ||
     input.template.driverCostAgorot < 0 ||
-    (input.template.vatRateBasisPoints !== undefined && (
-      !Number.isSafeInteger(input.template.vatRateBasisPoints) ||
-      input.template.vatRateBasisPoints < 0 ||
-      input.template.vatRateBasisPoints > 10_000
-    ))
-  ) throw new Error('Trip series amounts must be non-negative agorot');
+    (input.template.vatRateBasisPoints !== undefined &&
+      (!Number.isSafeInteger(input.template.vatRateBasisPoints) ||
+        input.template.vatRateBasisPoints < 0 ||
+        input.template.vatRateBasisPoints > 10_000))
+  )
+    throw new Error('Trip series amounts must be non-negative agorot');
   generateOccurrenceDates(input);
 };
 
@@ -124,14 +164,20 @@ const comparableSeriesInput = (input: CreateTripSeriesInput) => ({
   template: {
     title: input.template.title.trim(),
     customerId: input.template.customerId,
-    ...(input.template.description?.trim() ? { description: input.template.description.trim() } : {}),
+    ...(input.template.description?.trim()
+      ? { description: input.template.description.trim() }
+      : {}),
     ...(input.template.origin?.trim() ? { origin: input.template.origin.trim() } : {}),
-    ...(input.template.destination?.trim() ? { destination: input.template.destination.trim() } : {}),
+    ...(input.template.destination?.trim()
+      ? { destination: input.template.destination.trim() }
+      : {}),
     ...(input.template.driverId ? { driverId: input.template.driverId } : {}),
     ...(input.template.vehicleId ? { vehicleId: input.template.vehicleId } : {}),
     customerPriceAgorot: input.template.customerPriceAgorot,
     driverCostAgorot: input.template.driverCostAgorot,
-    ...(input.template.vatRateBasisPoints === undefined ? {} : { vatRateBasisPoints: input.template.vatRateBasisPoints }),
+    ...(input.template.vatRateBasisPoints === undefined
+      ? {}
+      : { vatRateBasisPoints: input.template.vatRateBasisPoints }),
     ...(input.template.notes?.trim() ? { notes: input.template.notes.trim() } : {}),
   },
   excludedDates: input.excludedDates ?? [],
@@ -176,17 +222,24 @@ export const createTripSeries = async (id: string, input: CreateTripSeriesInput)
   });
 };
 
-export const listenTripSeries = (next: (items: TripSeries[]) => void, fail: (error: Error) => void) =>
-  onSnapshot(query(collection(db, 'tripSeries'), orderBy('createdAt', 'desc')), (snapshot) => {
-    let items: TripSeries[];
-    try {
-      items = snapshot.docs.map((seriesDoc) => parseSeries(seriesDoc.id, seriesDoc.data()));
-    } catch (cause) {
-      fail(cause instanceof Error ? cause : new Error('Trip series data is invalid'));
-      return;
-    }
-    next(items);
-  }, fail);
+export const listenTripSeries = (
+  next: (items: TripSeries[]) => void,
+  fail: (error: Error) => void,
+) =>
+  onSnapshot(
+    query(collection(db, 'tripSeries'), orderBy('createdAt', 'desc')),
+    (snapshot) => {
+      let items: TripSeries[];
+      try {
+        items = snapshot.docs.map((seriesDoc) => parseSeries(seriesDoc.id, seriesDoc.data()));
+      } catch (cause) {
+        fail(cause instanceof Error ? cause : new Error('Trip series data is invalid'));
+        return;
+      }
+      next(items);
+    },
+    fail,
+  );
 
 export const setTripSeriesActive = async (id: string, isActive: boolean) => {
   if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
@@ -196,36 +249,59 @@ export const setTripSeriesActive = async (id: string, isActive: boolean) => {
 
 export const updateTripSeriesTemplate = async (
   id: string,
-  input: { template: TripSeriesTemplate; localStartTime: string; durationMinutes: number; startDate?: string },
+  input: {
+    template: TripSeriesTemplate;
+    localStartTime: string;
+    durationMinutes: number;
+    startDate?: string;
+  },
 ) => {
   if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
-  if (!input.template.customerId.trim() || input.template.customerId.includes('/') || !input.template.title.trim()) {
+  if (
+    !input.template.customerId.trim() ||
+    input.template.customerId.includes('/') ||
+    !input.template.title.trim()
+  ) {
     throw new Error('Trip series needs a valid customer and title');
   }
   if (input.template.driverId?.includes('/') || input.template.vehicleId?.includes('/')) {
     throw new Error('Trip series contains an invalid linked record ID');
   }
   if (
-    !Number.isSafeInteger(input.template.customerPriceAgorot) || input.template.customerPriceAgorot < 0 ||
-    !Number.isSafeInteger(input.template.driverCostAgorot) || input.template.driverCostAgorot < 0
-  ) throw new Error('Trip series amounts must be non-negative agorot');
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime)) throw new Error('Trip series has an invalid local start time');
-  if (!isPositiveInteger(input.durationMinutes) || input.durationMinutes > 1440) throw new Error('Trip duration is invalid');
+    !Number.isSafeInteger(input.template.customerPriceAgorot) ||
+    input.template.customerPriceAgorot < 0 ||
+    !Number.isSafeInteger(input.template.driverCostAgorot) ||
+    input.template.driverCostAgorot < 0
+  )
+    throw new Error('Trip series amounts must be non-negative agorot');
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime))
+    throw new Error('Trip series has an invalid local start time');
+  if (!isPositiveInteger(input.durationMinutes) || input.durationMinutes > 1440)
+    throw new Error('Trip duration is invalid');
   if (
     input.template.vatRateBasisPoints !== undefined &&
-    (!Number.isSafeInteger(input.template.vatRateBasisPoints) || input.template.vatRateBasisPoints < 0 || input.template.vatRateBasisPoints > 10_000)
-  ) throw new Error('Trip series VAT rate must be between 0 and 100 percent');
+    (!Number.isSafeInteger(input.template.vatRateBasisPoints) ||
+      input.template.vatRateBasisPoints < 0 ||
+      input.template.vatRateBasisPoints > 10_000)
+  )
+    throw new Error('Trip series VAT rate must be between 0 and 100 percent');
   const template = {
     title: input.template.title.trim(),
     customerId: input.template.customerId,
-    ...(input.template.description?.trim() ? { description: input.template.description.trim() } : {}),
+    ...(input.template.description?.trim()
+      ? { description: input.template.description.trim() }
+      : {}),
     ...(input.template.origin?.trim() ? { origin: input.template.origin.trim() } : {}),
-    ...(input.template.destination?.trim() ? { destination: input.template.destination.trim() } : {}),
+    ...(input.template.destination?.trim()
+      ? { destination: input.template.destination.trim() }
+      : {}),
     ...(input.template.driverId ? { driverId: input.template.driverId } : {}),
     ...(input.template.vehicleId ? { vehicleId: input.template.vehicleId } : {}),
     customerPriceAgorot: input.template.customerPriceAgorot,
     driverCostAgorot: input.template.driverCostAgorot,
-    ...(input.template.vatRateBasisPoints === undefined ? {} : { vatRateBasisPoints: input.template.vatRateBasisPoints }),
+    ...(input.template.vatRateBasisPoints === undefined
+      ? {}
+      : { vatRateBasisPoints: input.template.vatRateBasisPoints }),
     ...(input.template.notes?.trim() ? { notes: input.template.notes.trim() } : {}),
   };
   await updateDoc(doc(db, 'tripSeries', id), {
@@ -244,12 +320,17 @@ export class TripSeriesUpdateError extends Error {
     readonly originalError?: Error,
     readonly failedTripId?: string,
   ) {
-    super(conflicts.length ? 'Trip series update has assignment conflicts' : 'Could not update all trip occurrences');
+    super(
+      conflicts.length
+        ? 'Trip series update has assignment conflicts'
+        : 'Could not update all trip occurrences',
+    );
     this.name = 'TripSeriesUpdateError';
   }
 }
 
-const seriesDateKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
+const seriesDateKey = (date: Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
 
 export const updateTripSeriesOccurrences = async (
   series: TripSeries,
@@ -260,14 +341,21 @@ export const updateTripSeriesOccurrences = async (
   allowConflicts: boolean,
 ) => {
   const allOccurrences = await getTripsForSeries(series.id);
-  const editable = allOccurrences.filter((trip) => trip.status !== 'completed' && trip.status !== 'cancelled');
-  const targets = scope === 'THIS_OCCURRENCE'
-    ? editable.filter((trip) => trip.id === occurrenceId)
-    : editable.filter((trip) => scope === 'ENTIRE_SERIES' || seriesDateKey(trip.startAt) >= effectiveDate);
+  const editable = allOccurrences.filter(
+    (trip) => trip.status !== 'completed' && trip.status !== 'cancelled',
+  );
+  const targets =
+    scope === 'THIS_OCCURRENCE'
+      ? editable.filter((trip) => trip.id === occurrenceId)
+      : editable.filter(
+          (trip) => scope === 'ENTIRE_SERIES' || seriesDateKey(trip.startAt) >= effectiveDate,
+        );
   if (!targets.length) throw new Error('No editable occurrences match the selected scope');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) throw new Error('Effective date is invalid');
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime)) throw new Error('Trip series has an invalid local start time');
-  if (!isPositiveInteger(input.durationMinutes) || input.durationMinutes > 1440) throw new Error('Trip duration is invalid');
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.localStartTime))
+    throw new Error('Trip series has an invalid local start time');
+  if (!isPositiveInteger(input.durationMinutes) || input.durationMinutes > 1440)
+    throw new Error('Trip duration is invalid');
 
   const proposed = targets.map((trip) => {
     const date = seriesDateKey(trip.startAt);
@@ -292,17 +380,28 @@ export const updateTripSeriesOccurrences = async (
   if (!from || !to) throw new Error('Trip series has invalid date boundaries');
   const existingTrips = await getTripsBetween(from, new Date(to.getTime() + 60_000));
   const targetIds = new Set(targets.map((trip) => trip.id));
-  const knownForConflicts = [...new Map(
-    [...existingTrips, ...allOccurrences]
-      .filter((trip) => !targetIds.has(trip.id))
-      .map((trip) => [trip.id, trip]),
-  ).values()];
+  const knownForConflicts = [
+    ...new Map(
+      [...existingTrips, ...allOccurrences]
+        .filter((trip) => !targetIds.has(trip.id))
+        .map((trip) => [trip.id, trip]),
+    ).values(),
+  ];
   knownForConflicts.push(...proposed.map((item) => item.preview));
-  const transactionKnownTrips = [...new Map([...existingTrips, ...allOccurrences].map((trip) => [trip.id, trip])).values()];
+  const transactionKnownTrips = [
+    ...new Map([...existingTrips, ...allOccurrences].map((trip) => [trip.id, trip])).values(),
+  ];
   const found = new Map<string, TripAssignmentConflict>();
   for (const candidate of proposed) {
-    for (const conflict of findTripAssignmentConflicts(knownForConflicts, candidate.preview, candidate.id)) {
-      found.set(`${candidate.id}:${conflict.trip.id}:${conflict.vehicleConflict}:${conflict.driverConflict}`, conflict);
+    for (const conflict of findTripAssignmentConflicts(
+      knownForConflicts,
+      candidate.preview,
+      candidate.id,
+    )) {
+      found.set(
+        `${candidate.id}:${conflict.trip.id}:${conflict.vehicleConflict}:${conflict.driverConflict}`,
+        conflict,
+      );
     }
   }
   const conflicts = [...found.values()];
@@ -320,11 +419,13 @@ export const updateTripSeriesOccurrences = async (
     } catch (cause) {
       throw new TripSeriesUpdateError(
         updatedCount,
-        cause instanceof TripConflictError ? cause.conflicts.map((conflict) => ({
-          trip: allOccurrences.find((trip) => trip.id === conflict.tripId) ?? candidate.preview,
-          vehicleConflict: conflict.resource === 'vehicle',
-          driverConflict: conflict.resource === 'driver',
-        })) : [],
+        cause instanceof TripConflictError
+          ? cause.conflicts.map((conflict) => ({
+              trip: allOccurrences.find((trip) => trip.id === conflict.tripId) ?? candidate.preview,
+              vehicleConflict: conflict.resource === 'vehicle',
+              driverConflict: conflict.resource === 'driver',
+            }))
+          : [],
         cause instanceof Error ? cause : undefined,
         candidate.id,
       );
@@ -341,20 +442,29 @@ export const updateTripSeriesOccurrences = async (
 };
 
 export class TripSeriesCancellationError extends Error {
-  constructor(readonly cancelledCount: number, readonly failedTripId: string, readonly originalError: Error) {
+  constructor(
+    readonly cancelledCount: number,
+    readonly failedTripId: string,
+    readonly originalError: Error,
+  ) {
     super('Could not cancel all future trips in this series');
     this.name = 'TripSeriesCancellationError';
   }
 }
 
-export const cancelFutureTripSeriesOccurrences = async (seriesId: string, reason: string, knownTrips: Trip[] = []) => {
+export const cancelFutureTripSeriesOccurrences = async (
+  seriesId: string,
+  reason: string,
+  knownTrips: Trip[] = [],
+) => {
   const trimmedReason = reason.trim();
   if (!trimmedReason) throw new Error('Cancellation reason is required');
   await setTripSeriesActive(seriesId, false);
   const occurrences = await getTripsForSeries(seriesId);
   const now = Date.now();
-  const future = occurrences.filter((trip) =>
-    trip.startAt.getTime() >= now && trip.status !== 'completed' && trip.status !== 'cancelled',
+  const future = occurrences.filter(
+    (trip) =>
+      trip.startAt.getTime() >= now && trip.status !== 'completed' && trip.status !== 'cancelled',
   );
   let cancelledCount = 0;
   for (const trip of future) {
@@ -380,7 +490,11 @@ export class TripSeriesMaterializationError extends Error {
     readonly conflict?: TripConflictError,
     readonly originalError?: Error,
   ) {
-    super(conflict ? 'A trip occurrence conflicts with another assignment' : 'Could not materialize trip occurrences');
+    super(
+      conflict
+        ? 'A trip occurrence conflicts with another assignment'
+        : 'Could not materialize trip occurrences',
+    );
     this.name = 'TripSeriesMaterializationError';
   }
 }

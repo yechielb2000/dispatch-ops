@@ -22,7 +22,10 @@ import { PageHeader } from '../src/ui/PageHeader';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
 import { DataTable } from '../src/ui/DataTable';
-import { DRIVE_FILE_SCOPE, requestGoogleAccessToken } from '../src/features/integrations/googleAuthorization';
+import {
+  DRIVE_FILE_SCOPE,
+  requestGoogleAccessToken,
+} from '../src/features/integrations/googleAuthorization';
 import { getDriveImageDataUrl } from '../src/features/integrations/googleDrive';
 import { formatIlsAgorot as ils } from '../src/features/finance/money';
 import ReportPdfPreview from '../src/features/reports/ReportPdfPreview.web';
@@ -37,8 +40,14 @@ const tripStatusLabels: Record<TripStatus, string> = {
   cancelled: 'בוטלה',
 };
 const todayIsrael = () => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  const value = (type: 'year' | 'month' | 'day') => parts.find((part) => part.type === type)?.value ?? '';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jerusalem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const value = (type: 'year' | 'month' | 'day') =>
+    parts.find((part) => part.type === type)?.value ?? '';
   return `${value('year')}-${value('month')}-${value('day')}`;
 };
 const addDays = (date: string, days: number) => {
@@ -47,7 +56,8 @@ const addDays = (date: string, days: number) => {
   return value.toISOString().slice(0, 10);
 };
 const defaultStart = () => `${todayIsrael().slice(0, 7)}-01`;
-const formatReportCell = (value: unknown, column: ReportColumn) => column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '');
+const formatReportCell = (value: unknown, column: ReportColumn) =>
+  column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '');
 
 export default function ReportsScreen() {
   const router = useRouter();
@@ -55,11 +65,18 @@ export default function ReportsScreen() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [settings, setSettings] = useState<BusinessSettings>({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
+  const [settings, setSettings] = useState<BusinessSettings>({
+    name: '',
+    defaultCalendarView: 'month',
+    calendarSyncEnabled: false,
+  });
   const [trips, setTrips] = useState<Trip[]>([]);
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(todayIsrael);
-  const [appliedRange, setAppliedRange] = useState<{ start: string; end: string }>(() => ({ start: defaultStart(), end: todayIsrael() }));
+  const [appliedRange, setAppliedRange] = useState<{ start: string; end: string }>(() => ({
+    start: defaultStart(),
+    end: todayIsrael(),
+  }));
   const [customerFilter, setCustomerFilter] = useState('');
   const [driverFilter, setDriverFilter] = useState('');
   const [vehicleFilter, setVehicleFilter] = useState('');
@@ -68,7 +85,9 @@ export default function ReportsScreen() {
   const [reportType, setReportType] = useState<ReportType>('trips');
   const [loadingData, setLoadingData] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [pdfPreview, setPdfPreview] = useState<null | { title: string; logoDataUrl?: string }>(null);
+  const [pdfPreview, setPdfPreview] = useState<null | { title: string; logoDataUrl?: string }>(
+    null,
+  );
   const [error, setError] = useState('');
   const { width } = useWindowDimensions();
 
@@ -100,36 +119,66 @@ export default function ReportsScreen() {
     }
     setLoadingData(true);
     setError('');
-    return listenTrips(range.start, range.end, (items) => {
-      setTrips(items);
-      setLoadingData(false);
-    }, (cause) => {
-      setError(cause.message);
-      setLoadingData(false);
-    });
+    return listenTrips(
+      range.start,
+      range.end,
+      (items) => {
+        setTrips(items);
+        setLoadingData(false);
+      },
+      (cause) => {
+        setError(cause.message);
+        setLoadingData(false);
+      },
+    );
   }, [range, user]);
 
   useEffect(() => {
     if (!loading && !user) router.replace('/');
   }, [loading, router, user]);
 
-  const filteredTrips = useMemo(() => trips.filter((trip) => {
-    const includes = (value: string, query: string) => !query.trim() || value.toLocaleLowerCase('he-IL').includes(query.trim().toLocaleLowerCase('he-IL'));
-    const driverName = drivers.find((item) => item.id === trip.driverId)?.fullName ?? '';
-    const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
-    const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
-    const customerName = customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName ?? '';
-    const executionMatches = executionFilter === 'all' || (executionFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId);
-    return includes(customerName, customerFilter) &&
-      includes(driverName, driverFilter) &&
-      includes(vehicleName, vehicleFilter) &&
-      (statusFilter === 'all' || trip.status === statusFilter) &&
-      executionMatches;
-  }), [trips, drivers, vehicles, customers, customerFilter, driverFilter, vehicleFilter, statusFilter, executionFilter]);
-  const report = useMemo(() => buildReport(reportType, filteredTrips, drivers, vehicles, customers), [customers, drivers, filteredTrips, reportType, vehicles]);
+  const filteredTrips = useMemo(
+    () =>
+      trips.filter((trip) => {
+        const includes = (value: string, query: string) =>
+          !query.trim() ||
+          value.toLocaleLowerCase('he-IL').includes(query.trim().toLocaleLowerCase('he-IL'));
+        const driverName = drivers.find((item) => item.id === trip.driverId)?.fullName ?? '';
+        const vehicle = vehicles.find((item) => item.id === trip.vehicleId);
+        const vehicleName = vehicle ? `${vehicle.name} ${vehicle.registrationNumber}` : '';
+        const customerName =
+          customers.find((item) => item.id === trip.customerId)?.name ?? trip.customerName ?? '';
+        const executionMatches =
+          executionFilter === 'all' ||
+          (executionFilter === 'recurring' ? Boolean(trip.seriesId) : !trip.seriesId);
+        return (
+          includes(customerName, customerFilter) &&
+          includes(driverName, driverFilter) &&
+          includes(vehicleName, vehicleFilter) &&
+          (statusFilter === 'all' || trip.status === statusFilter) &&
+          executionMatches
+        );
+      }),
+    [
+      trips,
+      drivers,
+      vehicles,
+      customers,
+      customerFilter,
+      driverFilter,
+      vehicleFilter,
+      statusFilter,
+      executionFilter,
+    ],
+  );
+  const report = useMemo(
+    () => buildReport(reportType, filteredTrips, drivers, vehicles, customers),
+    [customers, drivers, filteredTrips, reportType, vehicles],
+  );
   const periodLabel = `${appliedRange.start} – ${appliedRange.end}`;
   const tableColumns = useMemo(
-    () => report.columns.map((column) => ({ ...column, label: column.label.replace(' (אגורות)', '') })),
+    () =>
+      report.columns.map((column) => ({ ...column, label: column.label.replace(' (אגורות)', '') })),
     [report.columns],
   );
   const applyFilters = () => {
@@ -149,15 +198,26 @@ export default function ReportsScreen() {
     try {
       const title = reportTypeLabels[reportType];
       if (format === 'csv') await exportCsv(title, report.columns, report.rows);
-      else if (format === 'xlsx') await exportXlsx(title, settings.name, periodLabel, report.columns, report.rows);
+      else if (format === 'xlsx')
+        await exportXlsx(title, settings.name, periodLabel, report.columns, report.rows);
       else {
         const logoDataUrl = settings.logoDriveFileId
-          ? await getDriveImageDataUrl(await requestGoogleAccessToken(DRIVE_FILE_SCOPE), settings.logoDriveFileId)
+          ? await getDriveImageDataUrl(
+              await requestGoogleAccessToken(DRIVE_FILE_SCOPE),
+              settings.logoDriveFileId,
+            )
           : undefined;
         if (Platform.OS === 'web') {
           setPdfPreview({ title, logoDataUrl });
         } else {
-          await exportPdf(title, settings.name, periodLabel, report.columns, report.rows, logoDataUrl);
+          await exportPdf(
+            title,
+            settings.name,
+            periodLabel,
+            report.columns,
+            report.rows,
+            logoDataUrl,
+          );
         }
       }
     } catch (cause) {
@@ -167,10 +227,27 @@ export default function ReportsScreen() {
     }
   };
 
-  if (pdfPreview) return <ReportPdfPreview title={pdfPreview.title} businessName={settings.name} periodLabel={periodLabel} columns={report.columns} rows={report.rows} logoDataUrl={pdfPreview.logoDataUrl} onClose={() => setPdfPreview(null)} />;
+  if (pdfPreview)
+    return (
+      <ReportPdfPreview
+        title={pdfPreview.title}
+        businessName={settings.name}
+        periodLabel={periodLabel}
+        columns={report.columns}
+        rows={report.rows}
+        logoDataUrl={pdfPreview.logoDataUrl}
+        onClose={() => setPdfPreview(null)}
+      />
+    );
 
   if (!firebaseConfigured || loading || !user) {
-    return <YStack flex={1} alignItems="center" justifyContent="center"><Paragraph>{!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}</Paragraph></YStack>;
+    return (
+      <YStack flex={1} alignItems="center" justifyContent="center">
+        <Paragraph>
+          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+        </Paragraph>
+      </YStack>
+    );
   }
 
   return (
@@ -180,56 +257,148 @@ export default function ReportsScreen() {
         <YStack width="100%" maxWidth={1600} gap="$4" direction="rtl">
           <Card elevate padding="$4" gap="$3" direction="rtl">
             <H2>סינון דוח</H2>
-            <XStack flexWrap="wrap" alignItems="flex-end" justifyContent="flex-end" gap="$2" direction="rtl">
-              <Button theme="blue" onPress={applyFilters}>הצגת דוח</Button>
-              <DateRangePicker startDate={startDate} endDate={endDate} onChange={(start, end) => { setStartDate(start); setEndDate(end); }} />
+            <XStack
+              flexWrap="wrap"
+              alignItems="flex-end"
+              justifyContent="flex-end"
+              gap="$2"
+              direction="rtl"
+              alignSelf="stretch"
+            >
+              <Button theme="blue" onPress={applyFilters}>
+                הצגת דוח
+              </Button>
+              <DateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                onChange={(start, end) => {
+                  setStartDate(start);
+                  setEndDate(end);
+                }}
+              />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              <RtlInput flex={1} minWidth={170} value={customerFilter} onChangeText={setCustomerFilter} placeholder="לקוח" />
-              <RtlInput flex={1} minWidth={170} value={driverFilter} onChangeText={setDriverFilter} placeholder="נהג" />
-              <RtlInput flex={1} minWidth={170} value={vehicleFilter} onChangeText={setVehicleFilter} placeholder="רכב / מספר רישוי" />
+              <RtlInput
+                flex={1}
+                minWidth={170}
+                value={customerFilter}
+                onChangeText={setCustomerFilter}
+                placeholder="לקוח"
+              />
+              <RtlInput
+                flex={1}
+                minWidth={170}
+                value={driverFilter}
+                onChangeText={setDriverFilter}
+                placeholder="נהג"
+              />
+              <RtlInput
+                flex={1}
+                minWidth={170}
+                value={vehicleFilter}
+                onChangeText={setVehicleFilter}
+                placeholder="רכב / מספר רישוי"
+              />
             </XStack>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
-              {(['all', 'planned', 'confirmed', 'in_progress', 'completed', 'cancelled'] as StatusFilter[]).map((value) =>
-                <Button key={value} size="$2" theme={statusFilter === value ? 'blue' : 'alt1'} onPress={() => setStatusFilter(value)}>
+              {(
+                [
+                  'all',
+                  'planned',
+                  'confirmed',
+                  'in_progress',
+                  'completed',
+                  'cancelled',
+                ] as StatusFilter[]
+              ).map((value) => (
+                <Button
+                  key={value}
+                  size="$2"
+                  theme={statusFilter === value ? 'blue' : 'alt1'}
+                  onPress={() => setStatusFilter(value)}
+                >
                   {value === 'all' ? 'כל הסטטוסים' : tripStatusLabels[value]}
-                </Button>,
-              )}
+                </Button>
+              ))}
             </XStack>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
-              {(['all', 'manual', 'recurring'] as ExecutionFilter[]).map((value) =>
-                <Button key={value} size="$2" theme={executionFilter === value ? 'blue' : 'alt1'} onPress={() => setExecutionFilter(value)}>
-                  {value === 'all' ? 'כל סוגי הביצוע' : value === 'manual' ? 'נסיעות ידניות' : 'נסיעות חוזרות'}
-                </Button>,
-              )}
+              {(['all', 'manual', 'recurring'] as ExecutionFilter[]).map((value) => (
+                <Button
+                  key={value}
+                  size="$2"
+                  theme={executionFilter === value ? 'blue' : 'alt1'}
+                  onPress={() => setExecutionFilter(value)}
+                >
+                  {value === 'all'
+                    ? 'כל סוגי הביצוע'
+                    : value === 'manual'
+                      ? 'נסיעות ידניות'
+                      : 'נסיעות חוזרות'}
+                </Button>
+              ))}
             </XStack>
           </Card>
 
           <Card elevate padding="$4" gap="$3" direction="rtl">
             <H2>סוג דוח</H2>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
-              {(Object.keys(reportTypeLabels) as ReportType[]).map((value) =>
-                <Button key={value} size="$2" theme={reportType === value ? 'blue' : 'alt1'} onPress={() => setReportType(value)}>{reportTypeLabels[value]}</Button>,
-              )}
+              {(Object.keys(reportTypeLabels) as ReportType[]).map((value) => (
+                <Button
+                  key={value}
+                  size="$2"
+                  theme={reportType === value ? 'blue' : 'alt1'}
+                  onPress={() => setReportType(value)}
+                >
+                  {reportTypeLabels[value]}
+                </Button>
+              ))}
             </XStack>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
-              <Button size="$2" onPress={() => runExport('csv')} disabled={exporting || loadingData}>CSV</Button>
-              <Button size="$2" onPress={() => runExport('xlsx')} disabled={exporting || loadingData}>Excel</Button>
-              <Button size="$2" onPress={() => runExport('pdf')} disabled={exporting || loadingData}>PDF</Button>
+              <Button
+                size="$2"
+                onPress={() => runExport('csv')}
+                disabled={exporting || loadingData}
+              >
+                CSV
+              </Button>
+              <Button
+                size="$2"
+                onPress={() => runExport('xlsx')}
+                disabled={exporting || loadingData}
+              >
+                Excel
+              </Button>
+              <Button
+                size="$2"
+                onPress={() => runExport('pdf')}
+                disabled={exporting || loadingData}
+              >
+                PDF
+              </Button>
             </XStack>
-            {error ? <Paragraph color="$red10" textAlign="right">{error}</Paragraph> : null}
+            {error ? (
+              <Paragraph color="$red10" textAlign="right">
+                {error}
+              </Paragraph>
+            ) : null}
             {loadingData ? <Paragraph textAlign="right">טוען נתונים…</Paragraph> : null}
-            <Paragraph color="$gray10" textAlign="right">{report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות</Paragraph>
-            {report.rows.length === 0
-              ? <Paragraph color="$gray10" textAlign="right">אין נתונים מתאימים לתקופה ולמסננים שנבחרו</Paragraph>
-              : (
-                <DataTable
-                  columns={tableColumns}
-                  rows={report.rows}
-                  formatCell={formatReportCell}
-                  getRowKey={(row, index) => `${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`}
-                />
-              )}
+            <Paragraph color="$gray10" textAlign="right">
+              {report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות
+            </Paragraph>
+            {report.rows.length === 0 ? (
+              <Paragraph color="$gray10" textAlign="right">
+                אין נתונים מתאימים לתקופה ולמסננים שנבחרו
+              </Paragraph>
+            ) : (
+              <DataTable
+                columns={tableColumns}
+                rows={report.rows}
+                formatCell={formatReportCell}
+                getRowKey={(row, index) =>
+                  `${String(row.date ?? row.vehicle ?? row.driver ?? row.title ?? 'row')}-${index}`
+                }
+              />
+            )}
           </Card>
         </YStack>
       </ScrollView>

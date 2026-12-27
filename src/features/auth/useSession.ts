@@ -5,6 +5,13 @@ import { auth } from '../../lib/firebase';
 export function useSession() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => onAuthStateChanged(auth, (next) => { setUser(next); setLoading(false); }), []);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (next) => {
+        setUser(next);
+        setLoading(false);
+      }),
+    [],
+  );
   return { user, loading };
 }

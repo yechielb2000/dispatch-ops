@@ -68,9 +68,18 @@ export default function RootLayout() {
                 drawerItemStyle: { borderRadius: appTheme.radius.control, marginHorizontal: 8 },
                 headerShown: !permanentDrawer,
                 headerTitle: 'ניהול נסיעות',
-                headerTitleStyle: { color: appTheme.color.heading, fontFamily: 'Heebo', fontWeight: '700' },
+                headerTitleStyle: {
+                  color: appTheme.color.heading,
+                  fontFamily: 'Heebo',
+                  fontWeight: '700',
+                },
                 headerLeft: () => null,
-                headerRight: () => <DrawerToggleButton tintColor={appTheme.color.heading} accessibilityLabel="פתיחת תפריט" />,
+                headerRight: () => (
+                  <DrawerToggleButton
+                    tintColor={appTheme.color.heading}
+                    accessibilityLabel="פתיחת תפריט"
+                  />
+                ),
                 headerStyle: { backgroundColor: appTheme.color.surface },
                 sceneStyle: { backgroundColor: appTheme.color.canvas },
               }}
@@ -80,7 +89,9 @@ export default function RootLayout() {
                 options={{
                   title: 'יומן תפעולי',
                   drawerLabel: 'יומן',
-                  drawerIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="calendar-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -88,7 +99,9 @@ export default function RootLayout() {
                 options={{
                   title: 'נסיעות',
                   drawerLabel: 'נסיעות',
-                  drawerIcon: ({ color, size }) => <Ionicons name="car-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="car-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -96,7 +109,9 @@ export default function RootLayout() {
                 options={{
                   title: 'לקוחות',
                   drawerLabel: 'לקוחות',
-                  drawerIcon: ({ color, size }) => <Ionicons name="people-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="people-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -104,7 +119,9 @@ export default function RootLayout() {
                 options={{
                   title: 'צי רכב ונהגים',
                   drawerLabel: 'צי רכב ונהגים',
-                  drawerIcon: ({ color, size }) => <Ionicons name="bus-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="bus-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -112,7 +129,9 @@ export default function RootLayout() {
                 options={{
                   title: 'כספים',
                   drawerLabel: 'כספים',
-                  drawerIcon: ({ color, size }) => <Ionicons name="wallet-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="wallet-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -120,7 +139,9 @@ export default function RootLayout() {
                 options={{
                   title: 'דוחות',
                   drawerLabel: 'דוחות',
-                  drawerIcon: ({ color, size }) => <Ionicons name="bar-chart-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="bar-chart-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -128,7 +149,9 @@ export default function RootLayout() {
                 options={{
                   title: 'תשלומים וגבייה',
                   drawerLabel: 'תשלומים וגבייה',
-                  drawerIcon: ({ color, size }) => <Ionicons name="card-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="card-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -136,7 +159,9 @@ export default function RootLayout() {
                 options={{
                   title: 'נסיעות חוזרות',
                   drawerLabel: 'נסיעות חוזרות',
-                  drawerIcon: ({ color, size }) => <Ionicons name="repeat-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="repeat-outline" color={color} size={size} />
+                  ),
                 }}
               />
               <Drawer.Screen
@@ -144,7 +169,9 @@ export default function RootLayout() {
                 options={{
                   title: 'הגדרות',
                   drawerLabel: 'הגדרות',
-                  drawerIcon: ({ color, size }) => <Ionicons name="settings-outline" color={color} size={size} />,
+                  drawerIcon: ({ color, size }) => (
+                    <Ionicons name="settings-outline" color={color} size={size} />
+                  ),
                 }}
               />
             </Drawer>

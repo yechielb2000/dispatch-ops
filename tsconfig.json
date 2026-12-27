@@ -1,5 +1,17 @@
 ﻿{
-  "compilerOptions": { "strict": true, "target": "ES2022", "lib": ["DOM", "ES2022"], "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx", "noEmit": true, "skipLibCheck": true, "allowImportingTsExtensions": true, "resolveJsonModule": true, "types": ["react", "react-native"] },
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "lib": ["DOM", "ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["react", "react-native"]
+  },
   "extends": "expo/tsconfig.base",
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

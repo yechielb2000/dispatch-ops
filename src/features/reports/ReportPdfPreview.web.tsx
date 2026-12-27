@@ -174,7 +174,9 @@ export default function ReportPdfPreview({
         padding: 16,
       }}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-start', gap: 8, marginBottom: 10 }}>
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'flex-start', gap: 8, marginBottom: 10 }}
+      >
         <Button onPress={onClose}>סגירה</Button>
         <Button disabled={!pdfBlob} onPress={downloadPdf}>
           {loading ? 'מכין PDF…' : 'הורדת PDF'}

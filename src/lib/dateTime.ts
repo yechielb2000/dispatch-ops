@@ -8,11 +8,13 @@ const jerusalemDateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
-const numericParts = (date: Date) => Object.fromEntries(
-  jerusalemDateTimeFormatter.formatToParts(date)
-    .filter((part) => part.type !== 'literal')
-    .map((part) => [part.type, Number(part.value)]),
-);
+const numericParts = (date: Date) =>
+  Object.fromEntries(
+    jerusalemDateTimeFormatter
+      .formatToParts(date)
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, Number(part.value)]),
+  );
 
 export const parseJerusalemDateTime = (dateText: string, timeText: string): Date | null => {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText);
@@ -32,7 +34,8 @@ export const parseJerusalemDateTime = (dateText: string, timeText: string): Date
     dateCheck.getUTCFullYear() !== year ||
     dateCheck.getUTCMonth() !== month - 1 ||
     dateCheck.getUTCDate() !== day
-  ) return null;
+  )
+    return null;
 
   let timestamp = desiredLocalAsUtc;
   for (let attempt = 0; attempt < 4; attempt += 1) {

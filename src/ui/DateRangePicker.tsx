@@ -29,7 +29,8 @@ const todayDateKey = () => {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(new Date());
-  const part = (type: 'year' | 'month' | 'day') => parts.find((value) => value.type === type)?.value ?? '';
+  const part = (type: 'year' | 'month' | 'day') =>
+    parts.find((value) => value.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 };
 
@@ -39,11 +40,20 @@ const shiftMonth = (monthKey: string, amount: number) => {
   return date.toISOString().slice(0, 7);
 };
 
-const monthLabel = (monthKey: string) => new Date(`${monthKey}-01T12:00:00.000Z`)
-  .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', month: 'long', year: 'numeric' });
+const monthLabel = (monthKey: string) =>
+  new Date(`${monthKey}-01T12:00:00.000Z`).toLocaleDateString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    month: 'long',
+    year: 'numeric',
+  });
 
-const dateLabel = (dateKey: string) => new Date(`${dateKey}T12:00:00.000Z`)
-  .toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric' });
+const dateLabel = (dateKey: string) =>
+  new Date(`${dateKey}T12:00:00.000Z`).toLocaleDateString('he-IL', {
+    timeZone: 'Asia/Jerusalem',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
 
 export function DateRangePicker(props: Props) {
   const isSingleDate = props.selectionMode === 'single';
@@ -90,8 +100,10 @@ export function DateRangePicker(props: Props) {
   const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const calendarCells: Array<string | null> = [
     ...Array<string | null>(firstWeekday).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, index) =>
-      `${visibleMonth}-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from(
+      { length: daysInMonth },
+      (_, index) => `${visibleMonth}-${String(index + 1).padStart(2, '0')}`,
+    ),
   ];
 
   return (
@@ -104,8 +116,12 @@ export function DateRangePicker(props: Props) {
           <Button theme="alt1" onPress={openPicker}>
             <Paragraph textAlign="right" writingDirection="rtl">
               {isSingleDate
-                ? startDate ? dateLabel(startDate) : 'בחירת תאריך'
-                : startDate && endDate ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : 'בחירת טווח תאריכים'}
+                ? startDate
+                  ? dateLabel(startDate)
+                  : 'בחירת תאריך'
+                : startDate && endDate
+                  ? `${dateLabel(startDate)} – ${dateLabel(endDate)}`
+                  : 'בחירת טווח תאריכים'}
             </Paragraph>
           </Button>
           {props.onClear && (startDate || endDate) ? (
@@ -115,33 +131,70 @@ export function DateRangePicker(props: Props) {
           ) : null}
         </XStack>
       </YStack>
-      <Modal visible={isOpen} transparent animationType="fade" onRequestClose={() => setIsOpen(false)}>
-        <YStack flex={1} backgroundColor="rgba(15,23,42,0.48)" alignItems="center" justifyContent="center" padding="$3">
+      <Modal
+        visible={isOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsOpen(false)}
+      >
+        <YStack
+          flex={1}
+          backgroundColor="rgba(15,23,42,0.48)"
+          alignItems="center"
+          justifyContent="center"
+          padding="$3"
+        >
           <Card elevate padding="$4" gap="$3" width="100%" maxWidth={420}>
             <XStack justifyContent="space-between" alignItems="center">
               <Paragraph fontWeight="700">
                 {isSingleDate ? props.label : 'בחירת טווח תאריכים'}
               </Paragraph>
-              <Button chromeless onPress={() => setIsOpen(false)}>סגירה</Button>
+              <Button chromeless onPress={() => setIsOpen(false)}>
+                סגירה
+              </Button>
             </XStack>
             <Paragraph color="$gray10">
               {isSingleDate
                 ? 'בחרו תאריך'
-                : selectingEnd ? `בחרו תאריך סיום · ${dateLabel(draftStart)}` : 'בחרו תאריך התחלה'}
+                : selectingEnd
+                  ? `בחרו תאריך סיום · ${dateLabel(draftStart)}`
+                  : 'בחרו תאריך התחלה'}
             </Paragraph>
             <XStack justifyContent="space-between" alignItems="center">
-              <Button size="$2" chromeless onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}>החודש הקודם</Button>
+              <Button
+                size="$2"
+                chromeless
+                onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}
+              >
+                החודש הקודם
+              </Button>
               <Paragraph fontWeight="700">{monthLabel(visibleMonth)}</Paragraph>
-              <Button size="$2" chromeless onPress={() => setVisibleMonth(shiftMonth(visibleMonth, 1))}>החודש הבא</Button>
+              <Button
+                size="$2"
+                chromeless
+                onPress={() => setVisibleMonth(shiftMonth(visibleMonth, 1))}
+              >
+                החודש הבא
+              </Button>
             </XStack>
             <XStack flexWrap="wrap">
               {['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((day) => (
-                <Paragraph key={day} textAlign="center" width="14.28%" padding="$2" fontWeight="700">{day}</Paragraph>
+                <Paragraph
+                  key={day}
+                  textAlign="center"
+                  width="14.28%"
+                  padding="$2"
+                  fontWeight="700"
+                >
+                  {day}
+                </Paragraph>
               ))}
               {calendarCells.map((dateKey, index) => {
                 if (!dateKey) return <YStack key={`empty-${index}`} width="14.28%" height={42} />;
-                const isEndpoint = dateKey === draftStart || (!isSingleDate && dateKey === draftEnd);
-                const isInRange = !isSingleDate && Boolean(draftEnd && dateKey > draftStart && dateKey < draftEnd);
+                const isEndpoint =
+                  dateKey === draftStart || (!isSingleDate && dateKey === draftEnd);
+                const isInRange =
+                  !isSingleDate && Boolean(draftEnd && dateKey > draftStart && dateKey < draftEnd);
                 return (
                   <Button
                     key={dateKey}
