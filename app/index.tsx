@@ -696,24 +696,25 @@ export default function Home() {
                       onChangeText={setCustomerSearch}
                       placeholder="חיפוש לקוח"
                     />
-                    {customerSearch.trim().length >= 2 ? (
-                      activeCustomers
-                        .filter((c) =>
-                          c.name
-                            .toLocaleLowerCase()
-                            .includes(customerSearch.trim().toLocaleLowerCase()),
-                        )
-                        .map((c) => (
-                          <Button
-                            key={c.id}
-                            size="$3"
-                            theme={customerId === c.id ? 'blue' : 'alt1'}
-                            onPress={() => setCustomerId(c.id)}
-                          >
-                            {customerId === c.id ? '✓ ' : ''}
-                            {c.name}
-                          </Button>
-                        ))) : null}
+                    {customerSearch.trim().length >= 2
+                      ? activeCustomers
+                          .filter((c) =>
+                            c.name
+                              .toLocaleLowerCase()
+                              .includes(customerSearch.trim().toLocaleLowerCase()),
+                          )
+                          .map((c) => (
+                            <Button
+                              key={c.id}
+                              size="$3"
+                              theme={customerId === c.id ? 'blue' : 'alt1'}
+                              onPress={() => setCustomerId(c.id)}
+                            >
+                              {customerId === c.id ? '✓ ' : ''}
+                              {c.name}
+                            </Button>
+                          ))
+                      : null}
                     <Button chromeless onPress={() => setCustomerOpen(!customerOpen)}>
                       {customerOpen ? 'סגירה' : '＋ הוספת לקוח'}
                     </Button>
