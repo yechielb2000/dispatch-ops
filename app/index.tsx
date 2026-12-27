@@ -694,7 +694,7 @@ export default function Home() {
                     <RtlInput
                       value={customerSearch}
                       onChangeText={setCustomerSearch}
-                      placeholder="����� ����"
+                      placeholder="חיפוש לקוח"
                     />
                     {customerSearch.trim().length >= 2 ? (
                       activeCustomers
