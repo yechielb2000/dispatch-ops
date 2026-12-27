@@ -713,10 +713,7 @@ export default function Home() {
                             {customerId === c.id ? '✓ ' : ''}
                             {c.name}
                           </Button>
-                        ))
-                    ) : (
-                      <Paragraph>עדיין אין לקוחות במערכת</Paragraph>
-                    )}
+                        ))\r\n                    ) : null}
                     <Button chromeless onPress={() => setCustomerOpen(!customerOpen)}>
                       {customerOpen ? 'סגירה' : '＋ הוספת לקוח'}
                     </Button>
