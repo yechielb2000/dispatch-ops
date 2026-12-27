@@ -713,7 +713,7 @@ export default function Home() {
                             {customerId === c.id ? '✓ ' : ''}
                             {c.name}
                           </Button>
-                        ))\r\n                    ) : null}
+                        ))) : null}
                     <Button chromeless onPress={() => setCustomerOpen(!customerOpen)}>
                       {customerOpen ? 'סגירה' : '＋ הוספת לקוח'}
                     </Button>
@@ -754,9 +754,6 @@ export default function Home() {
                         </Button>
                       ))}
                     </XStack>
-                    <Button chromeless onPress={() => setVehicleId('')}>
-                      ללא רכב
-                    </Button>
                     <Paragraph>נהג (לא חובה)</Paragraph>
                     <XStack flexWrap="wrap" gap="$2">
                       {drivers
@@ -773,9 +770,6 @@ export default function Home() {
                           </Button>
                         ))}
                     </XStack>
-                    <Button chromeless onPress={() => setDriverId('')}>
-                      ללא נהג
-                    </Button>
                     <XStack gap="$2">
                       <YStack flex={1}>
                         <Paragraph>משעה</Paragraph>
