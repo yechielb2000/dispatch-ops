@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
@@ -296,13 +296,6 @@ export default function PaymentsScreen() {
               {selectedTrip ? <>
                 <Paragraph fontWeight="700">{selectedTrip.title} · {customers.find((customer) => customer.id === selectedTrip.customerId)?.name ?? selectedTrip.customerName ?? 'לקוח לא ידוע'}</Paragraph>
                 <Paragraph>חיוב לפני מע״מ: {ils(selectedTrip.customerPriceAgorot)} · מע״מ: {ils(tripVatAgorot(selectedTrip))} · לתשלום כולל: {ils(tripReceivableAgorot(selectedTrip))}</Paragraph>
-                <Paragraph>כיוון התשלום</Paragraph>
-                <XStack gap="$2">
-                  <Button theme={direction === 'RECEIVABLE' ? 'blue' : 'alt1'} onPress={() => { directionField.onChange('RECEIVABLE'); setValue('amount', (outstanding(tripReceivableAgorot(selectedTrip), customerPaid(selectedTrip)) / 100).toFixed(2), { shouldDirty: true }); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תקבול מלקוח</Button>
-                  {selectedTrip.driverId && selectedTrip.driverCostAgorot > 0
-                    ? <Button theme={direction === 'PAYABLE' ? 'blue' : 'alt1'} onPress={() => { directionField.onChange('PAYABLE'); setValue('amount', (outstanding(selectedTrip.driverCostAgorot, driverPaid(selectedTrip)) / 100).toFixed(2), { shouldDirty: true }); setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }}>תשלום לנהג</Button>
-                    : null}
-                </XStack>
                 <Paragraph>סכום (₪)</Paragraph>
                 <FormInput control={control} name="amount" onValueChange={() => { setOverpaymentConfirmation(false); setOverpaymentRemaining(null); }} keyboardType="decimal-pad" placeholder="0.00" />
                 <Paragraph>אמצעי תשלום</Paragraph>
