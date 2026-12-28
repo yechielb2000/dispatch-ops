@@ -349,26 +349,42 @@ export default function CustomersScreen() {
                   <Paragraph>הערות: {selectedCustomer.notes}</Paragraph>
                 ) : null}
                 <XStack flexWrap="wrap" gap="$2">
-                  <Button flex={1} minWidth={130} height={44} onPress={() => openEditFromDetails(selectedCustomer)}>עריכת פרטים</Button>
-                  <Button flex={1} minWidth={130} height={44} onPress={() => toggleCustomerActive(selectedCustomer)} disabled={saving}>
-                    {selectedCustomer.isActive ? 'העברה לארכיון' : 'הפעלה מחדש'}
-                  </Button>
-                {customerTrips.length === 0 ? (
                   <Button
                     flex={1}
                     minWidth={130}
                     height={44}
-                    theme="red"
-                    disabled={saving}
-                    onPress={() => {
-                      if (typeof window !== 'undefined' && window.confirm(`למחוק את רשומת הלקוח ${selectedCustomer.name}?`)) {
-                        void removeCustomer(selectedCustomer);
-                      }
-                    }}
+                    onPress={() => openEditFromDetails(selectedCustomer)}
                   >
-                    הסרת לקוח
+                    עריכת פרטים
                   </Button>
-                ) : null}
+                  <Button
+                    flex={1}
+                    minWidth={130}
+                    height={44}
+                    onPress={() => toggleCustomerActive(selectedCustomer)}
+                    disabled={saving}
+                  >
+                    {selectedCustomer.isActive ? 'העברה לארכיון' : 'הפעלה מחדש'}
+                  </Button>
+                  {customerTrips.length === 0 ? (
+                    <Button
+                      flex={1}
+                      minWidth={130}
+                      height={44}
+                      theme="red"
+                      disabled={saving}
+                      onPress={() => {
+                        if (
+                          typeof window !== 'undefined' &&
+                          window.confirm(`למחוק את רשומת הלקוח ${selectedCustomer.name}?`)
+                        ) {
+                          void removeCustomer(selectedCustomer);
+                        }
+                      }}
+                    >
+                      הסרת לקוח
+                    </Button>
+                  ) : null}
                 </XStack>
                 {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
                 <H2>היסטוריית נסיעות ({customerTrips.length})</H2>

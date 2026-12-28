@@ -11,6 +11,7 @@ import { useSession } from '../src/features/auth/useSession';
 import { signInWithGoogle } from '../src/features/auth/googleSignIn';
 import {
   createTrip,
+  deleteTrip,
   editTrip,
   listenTrips,
   NewTrip,
@@ -79,8 +80,14 @@ const tripFormSchema = z
   .superRefine((values, context) => {
     const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
     const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
-    if (!startAt) context.addIssue({ code: 'custom', path: ['startDate'], message: 'יש לבחור מועד התחלה תקין' });
-    if (!endAt) context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
+    if (!startAt)
+      context.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'יש לבחור מועד התחלה תקין',
+      });
+    if (!endAt)
+      context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
     if (startAt && endAt && endAt <= startAt) {
       context.addIssue({
         code: 'custom',
@@ -323,6 +330,22 @@ export default function Home() {
       setError(e instanceof Error ? e.message : 'עדכון הנסיעה נכשל');
     } finally {
       setSaving(false);
+    }
+  };
+  const removeTrip = async () => {
+    if (!activeTrip || activeTrip.status !== 'cancelled') return;
+    if (typeof window !== 'undefined' && window.confirm(`להסיר את הנסיעה ${activeTrip.title}?`)) {
+      setSaving(true);
+      setError('');
+      try {
+        await deleteTrip(activeTrip.id, trips);
+        setActiveTrip(null);
+        setNotice('הנסיעה הוסרה');
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'הסרת הנסיעה נכשלה');
+      } finally {
+        setSaving(false);
+      }
     }
   };
   const openEditTrip = () => {
@@ -982,6 +1005,11 @@ export default function Home() {
                     {activeTrip.status !== 'completed' && activeTrip.status !== 'cancelled' ? (
                       <Button onPress={() => changeTripStatus('cancelled')} disabled={saving}>
                         ביטול נסיעה
+                      </Button>
+                    ) : null}
+                    {activeTrip.status === 'cancelled' ? (
+                      <Button theme="red" onPress={() => void removeTrip()} disabled={saving}>
+                        הסרת נסיעה
                       </Button>
                     ) : null}
                   </XStack>

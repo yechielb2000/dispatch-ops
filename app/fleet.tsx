@@ -886,12 +886,7 @@ export default function FleetScreen() {
                             paddingTop="$1"
                           >
                             {vehicle.testExpiryDate ? (
-                              <XStack
-                                flex={1}
-                                minWidth={120}
-                                alignItems="center"
-                                gap="$2"
-                              >
+                              <XStack flex={1} minWidth={120} alignItems="center" gap="$2">
                                 <Paragraph color="$gray10" fontSize="$2">
                                   טסט עד
                                 </Paragraph>
@@ -901,12 +896,7 @@ export default function FleetScreen() {
                               </XStack>
                             ) : null}
                             {vehicle.insuranceExpiryDate ? (
-                              <XStack
-                                flex={1}
-                                minWidth={120}
-                                alignItems="center"
-                                gap="$2"
-                              >
+                              <XStack flex={1} minWidth={120} alignItems="center" gap="$2">
                                 <Paragraph color="$gray10" fontSize="$2">
                                   ביטוח עד
                                 </Paragraph>
