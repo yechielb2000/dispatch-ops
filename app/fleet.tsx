@@ -1095,6 +1095,7 @@ export default function FleetScreen() {
                     onChangeText={setSeatCount}
                     placeholder="מספר מקומות ישיבה"
                     numericOnly
+                    errorMessage={vehicleErrors.seatCount?.message}
                   />
                   <Paragraph>מצב תפעולי</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
@@ -1162,6 +1163,7 @@ export default function FleetScreen() {
                     placeholder="אימייל"
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    errorMessage={driverErrors.driverEmail?.message}
                   />
                   <RtlInput
                     value={licenseNumber}
@@ -1231,6 +1233,11 @@ export default function FleetScreen() {
                 </Button>
               </XStack>
               <Paragraph>רכב זמין</Paragraph>
+              {handoverErrors.selectedVehicleId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {handoverErrors.selectedVehicleId.message}
+                </Paragraph>
+              ) : null}
               {availableVehicles.length === 0 ? (
                 <Paragraph color="$gray10">אין רכבים זמינים למסירה</Paragraph>
               ) : (
@@ -1245,6 +1252,11 @@ export default function FleetScreen() {
                 ))
               )}
               <Paragraph>נהג פעיל</Paragraph>
+              {handoverErrors.selectedDriverId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {handoverErrors.selectedDriverId.message}
+                </Paragraph>
+              ) : null}
               {availableDrivers.length === 0 ? (
                 <Paragraph color="$gray10">אין נהגים פעילים</Paragraph>
               ) : (

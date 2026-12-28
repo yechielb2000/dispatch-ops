@@ -485,12 +485,7 @@ export default function Home() {
     }
   };
   const runSaveCustomer = () =>
-    handleInlineCustomerSubmit(persistCustomer, (validationErrors) =>
-      setError(
-        Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-          'יש לבדוק את פרטי הלקוח',
-      ),
-    )();
+    handleInlineCustomerSubmit(persistCustomer, () => setError(''))();
   const saveCustomer = runSaveCustomer;
   if (!firebaseConfigured)
     return (

@@ -530,11 +530,7 @@ export default function RecurrencesScreen() {
   const saveSeries = (allowConflicts = false) =>
     handleSubmit(
       () => persistSeries(allowConflicts),
-      (validationErrors) =>
-        setError(
-          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-            'יש לבדוק את פרטי הסדרה',
-        ),
+      () => setError(''),
     )();
 
   const resumeMaterialization = async (series: TripSeries, allowConflicts = false) => {
@@ -637,11 +633,7 @@ export default function RecurrencesScreen() {
   const saveOccurrenceEdit = (allowConflicts = false) =>
     handleSubmit(
       () => persistOccurrenceEdit(allowConflicts),
-      (validationErrors) =>
-        setError(
-          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-            'יש לבדוק את פרטי המופע',
-        ),
+      () => setError(''),
     )();
 
   const openCancellation = (series: TripSeries, trip?: Trip) => {
@@ -681,12 +673,7 @@ export default function RecurrencesScreen() {
     }
   };
   const confirmCancellation = () =>
-    handleCancellationSubmit(persistCancellation, (validationErrors) =>
-      setError(
-        Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-          'יש להזין סיבת ביטול',
-      ),
-    )();
+    handleCancellationSubmit(persistCancellation, () => setError(''))();
 
   if (!firebaseConfigured || loading || !user) {
     return (
@@ -853,6 +840,11 @@ export default function RecurrencesScreen() {
                   </Button>
                 ))}
               </XStack>
+              {recurrenceErrors.customerId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {recurrenceErrors.customerId.message}
+                </Paragraph>
+              ) : null}
               <RtlInput
                 value={title}
                 onChangeText={setTitle}
@@ -929,6 +921,11 @@ export default function RecurrencesScreen() {
                           </Button>
                         ))}
                       </XStack>
+                      {recurrenceErrors.weekdays?.message ? (
+                        <Paragraph color="$red10" accessibilityRole="alert">
+                          {recurrenceErrors.weekdays.message}
+                        </Paragraph>
+                      ) : null}
                     </YStack>
                   ) : null}
                   <DateRangePicker
@@ -1010,6 +1007,7 @@ export default function RecurrencesScreen() {
                     onChangeText={setPrice}
                     keyboardType="decimal-pad"
                     placeholder="0.00"
+                    errorMessage={recurrenceErrors.price?.message}
                   />
                 </YStack>
                 <YStack flex={1}>
@@ -1019,6 +1017,7 @@ export default function RecurrencesScreen() {
                     onChangeText={setCost}
                     keyboardType="decimal-pad"
                     placeholder="0.00"
+                    errorMessage={recurrenceErrors.cost?.message}
                   />
                 </YStack>
               </XStack>

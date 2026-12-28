@@ -284,11 +284,7 @@ export default function TripsScreen() {
   const saveDuplicate = (allowConflicts = false) =>
     handleDuplicateSubmit(
       (values) => persistDuplicate(values, allowConflicts),
-      (validationErrors) =>
-        setError(
-          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-            'יש לבחור תאריך תקין לשכפול',
-        ),
+      () => setError(''),
     )();
 
   const activityText = (item: TripActivity) => {
