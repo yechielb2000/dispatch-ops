@@ -7,6 +7,8 @@ type DateRangePickerProps = {
   selectionMode?: 'range';
   startDate: string;
   endDate: string;
+  startDateError?: string;
+  endDateError?: string;
   onChange: (startDate: string, endDate: string) => void;
   onClear?: () => void;
 };
@@ -14,6 +16,7 @@ type DateRangePickerProps = {
 type SingleDatePickerProps = {
   selectionMode: 'single';
   date: string;
+  dateError?: string;
   label: string;
   onChange: (date: string) => void;
   onClear?: () => void;
@@ -57,6 +60,7 @@ const dateLabel = (dateKey: string) =>
 
 export function DateRangePicker(props: Props) {
   const isSingleDate = props.selectionMode === 'single';
+  const fieldError = isSingleDate ? props.dateError : (props.startDateError ?? props.endDateError);
   const startDate = isSingleDate ? props.date : props.startDate;
   const endDate = isSingleDate ? props.date : props.endDate;
   const [isOpen, setIsOpen] = useState(false);
@@ -113,7 +117,13 @@ export function DateRangePicker(props: Props) {
           {isSingleDate ? props.label : 'טווח תאריכים'}
         </Paragraph>
         <XStack gap="$2" alignItems="center" direction="rtl">
-          <Button theme="alt1" onPress={openPicker}>
+          <Button
+            theme="alt1"
+            onPress={openPicker}
+            borderColor={fieldError ? '$red9' : undefined}
+            borderWidth={fieldError ? 2 : undefined}
+            accessibilityHint={fieldError}
+          >
             <Paragraph textAlign="right" writingDirection="rtl">
               {isSingleDate
                 ? startDate
@@ -130,6 +140,21 @@ export function DateRangePicker(props: Props) {
             </Button>
           ) : null}
         </XStack>
+        {!isSingleDate && props.startDateError ? (
+          <Paragraph color="$red10" accessibilityRole="alert">
+            {props.startDateError}
+          </Paragraph>
+        ) : null}
+        {!isSingleDate && props.endDateError && props.endDateError !== props.startDateError ? (
+          <Paragraph color="$red10" accessibilityRole="alert">
+            {props.endDateError}
+          </Paragraph>
+        ) : null}
+        {isSingleDate && props.dateError ? (
+          <Paragraph color="$red10" accessibilityRole="alert">
+            {props.dateError}
+          </Paragraph>
+        ) : null}
       </YStack>
       <Modal
         visible={isOpen}

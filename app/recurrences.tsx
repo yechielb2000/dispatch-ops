@@ -199,7 +199,14 @@ export default function RecurrencesScreen() {
     resolver: zodResolver(recurrenceSchema),
     defaultValues: defaultRecurrenceForm(),
   });
-  const { handleSubmit, reset, setValue, getValues, watch } = recurrenceForm;
+  const {
+    handleSubmit,
+    reset,
+    setValue,
+    getValues,
+    watch,
+    formState: { errors: recurrenceErrors },
+  } = recurrenceForm;
   const recurrenceValues = watch();
   const {
     editScope,
@@ -260,6 +267,7 @@ export default function RecurrencesScreen() {
     reset: resetCancellationForm,
     setValue: setCancellationValue,
     watch: watchCancellation,
+    formState: { errors: cancellationErrors },
   } = cancellationForm;
   const cancelReason = watchCancellation('reason');
   const setCancelReason = (value: string) =>
@@ -845,7 +853,17 @@ export default function RecurrencesScreen() {
                   </Button>
                 ))}
               </XStack>
-              <RtlInput value={title} onChangeText={setTitle} placeholder="כותרת הנסיעה" />
+              {recurrenceErrors.customerId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {recurrenceErrors.customerId.message}
+                </Paragraph>
+              ) : null}
+              <RtlInput
+                value={title}
+                onChangeText={setTitle}
+                placeholder="כותרת הנסיעה"
+                errorMessage={recurrenceErrors.title?.message}
+              />
               {editingOccurrence ? (
                 <YStack gap="$2" padding="$3" backgroundColor="$gray2">
                   <Paragraph fontWeight="700">היקף העדכון</Paragraph>
@@ -893,6 +911,7 @@ export default function RecurrencesScreen() {
                     onChangeText={setInterval}
                     placeholder="כל כמה ימים או שבועות"
                     keyboardType="number-pad"
+                    errorMessage={recurrenceErrors.interval?.message}
                   />
                   {frequency === 'WEEKLY' || frequency === 'CUSTOM' ? (
                     <YStack gap="$2">
@@ -915,11 +934,18 @@ export default function RecurrencesScreen() {
                           </Button>
                         ))}
                       </XStack>
+                      {recurrenceErrors.weekdays?.message ? (
+                        <Paragraph color="$red10" accessibilityRole="alert">
+                          {recurrenceErrors.weekdays.message}
+                        </Paragraph>
+                      ) : null}
                     </YStack>
                   ) : null}
                   <DateRangePicker
                     startDate={startDate}
                     endDate={endDate}
+                    startDateError={recurrenceErrors.startDate?.message}
+                    endDateError={recurrenceErrors.endDate?.message}
                     onChange={(start, end) => {
                       setStartDate(start);
                       setEndDate(end);
@@ -935,6 +961,7 @@ export default function RecurrencesScreen() {
                     onChangeText={setStartTime}
                     placeholder="09:00"
                     keyboardType="numbers-and-punctuation"
+                    errorMessage={recurrenceErrors.startTime?.message}
                   />
                 </YStack>
                 <YStack flex={1}>
@@ -944,6 +971,7 @@ export default function RecurrencesScreen() {
                     onChangeText={setEndTime}
                     placeholder="10:00"
                     keyboardType="numbers-and-punctuation"
+                    errorMessage={recurrenceErrors.endTime?.message}
                   />
                 </YStack>
               </XStack>
@@ -1107,8 +1135,8 @@ export default function RecurrencesScreen() {
               value={cancelReason}
               onChangeText={setCancelReason}
               placeholder="סיבת הביטול (חובה)"
+              errorMessage={cancellationErrors.reason?.message}
             />
-            {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             <XStack gap="$2">
               <Button theme="red" disabled={cancelling} onPress={confirmCancellation}>
                 {cancelling ? 'מבטל…' : 'אישור ביטול'}

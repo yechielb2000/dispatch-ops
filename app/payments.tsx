@@ -124,7 +124,13 @@ export default function PaymentsScreen() {
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
   const [paymentId, setPaymentId] = useState('');
   const [payments, setPayments] = useState<Payment[]>([]);
-  const { control, handleSubmit, reset, setValue } = useForm<PaymentFormValues>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors: formErrors },
+  } = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema),
     defaultValues: emptyPayment,
   });
@@ -469,6 +475,7 @@ export default function PaymentsScreen() {
                     selectionMode="single"
                     date={paymentDateField.value}
                     label="תאריך תשלום"
+                    dateError={formErrors.paymentDate?.message}
                     onChange={paymentDateField.onChange}
                     onClear={() => paymentDateField.onChange('')}
                   />

@@ -29,6 +29,7 @@ export function FormInput<T extends FieldValues>({
     <YStack gap="$1">
       <RtlInput
         {...inputProps}
+        errorMessage={fieldState.error?.message}
         value={field.value}
         onChangeText={(value) => {
           field.onChange(value);
@@ -37,7 +38,9 @@ export function FormInput<T extends FieldValues>({
         onBlur={field.onBlur}
       />
       {fieldState.error?.message ? (
-        <Paragraph color="$red10">{fieldState.error.message}</Paragraph>
+        <Paragraph color="$red10" accessibilityRole="alert">
+          {fieldState.error.message}
+        </Paragraph>
       ) : null}
     </YStack>
   );

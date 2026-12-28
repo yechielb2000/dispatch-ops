@@ -133,7 +133,14 @@ export default function Home() {
     resolver: zodResolver(tripFormSchema),
     defaultValues: emptyTripForm,
   });
-  const { control, handleSubmit, reset, setValue, watch } = tripForm;
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors: tripErrors },
+  } = tripForm;
   const tripValues = watch();
   const {
     title,
@@ -170,6 +177,7 @@ export default function Home() {
     control: inlineCustomerControl,
     handleSubmit: handleInlineCustomerSubmit,
     reset: resetInlineCustomer,
+    formState: { errors: inlineCustomerErrors },
   } = inlineCustomerForm;
   const inlineCustomerName = useController({ control: inlineCustomerControl, name: 'name' }).field;
   const inlineCustomerPhone = useController({
@@ -695,12 +703,14 @@ export default function Home() {
                       value={title}
                       onChangeText={setTitle}
                       placeholder="למשל: הסעה לשדה התעופה"
+                      errorMessage={tripErrors.title?.message}
                     />
                     <Paragraph>לקוח</Paragraph>
                     <RtlInput
                       value={customerSearch}
                       onChangeText={setCustomerSearch}
                       placeholder="חיפוש לקוח"
+                      errorMessage={tripErrors.customerId?.message}
                     />
                     {customerSearch.trim().length >= 2
                       ? activeCustomers
@@ -730,12 +740,14 @@ export default function Home() {
                           value={newCustomer}
                           onChangeText={setNewCustomer}
                           placeholder="שם הלקוח"
+                          errorMessage={inlineCustomerErrors.name?.message}
                         />
                         <RtlInput
                           value={phone}
                           onChangeText={setPhone}
                           placeholder="טלפון"
                           keyboardType="phone-pad"
+                          errorMessage={inlineCustomerErrors.phone?.message}
                         />
                         <Button onPress={saveCustomer} disabled={saving}>
                           שמירת לקוח
@@ -784,11 +796,17 @@ export default function Home() {
                           value={startTime}
                           onChangeText={setStartTime}
                           placeholder="09:00"
+                          errorMessage={tripErrors.startTime?.message}
                         />
                       </YStack>
                       <YStack flex={1}>
                         <Paragraph>עד שעה</Paragraph>
-                        <RtlInput value={endTime} onChangeText={setEndTime} placeholder="10:00" />
+                        <RtlInput
+                          value={endTime}
+                          onChangeText={setEndTime}
+                          placeholder="10:00"
+                          errorMessage={tripErrors.endTime?.message}
+                        />
                       </YStack>
                     </XStack>
                     <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא" />
@@ -801,6 +819,7 @@ export default function Home() {
                           onChangeText={setPrice}
                           keyboardType="decimal-pad"
                           placeholder="0"
+                          errorMessage={tripErrors.price?.message}
                         />
                       </YStack>
                       <YStack flex={1}>
@@ -810,6 +829,7 @@ export default function Home() {
                           onChangeText={setCost}
                           keyboardType="decimal-pad"
                           placeholder="0"
+                          errorMessage={tripErrors.cost?.message}
                         />
                       </YStack>
                     </XStack>

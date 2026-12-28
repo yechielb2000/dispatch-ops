@@ -232,6 +232,7 @@ export default function FleetScreen() {
     reset: resetHandover,
     setValue: setHandoverValue,
     watch: watchHandover,
+    formState: { errors: handoverErrors },
   } = handoverForm;
   const handoverValues = watchHandover();
   const { selectedVehicleId, selectedDriverId, startDate, startTime, startMileage, startNotes } =
@@ -257,6 +258,7 @@ export default function FleetScreen() {
     reset: resetReturn,
     setValue: setReturnValue,
     watch: watchReturn,
+    formState: { errors: returnErrors },
   } = returnForm;
   const returnValues = watchReturn();
   const { endDate, endTime, endMileage, endNotes, endCondition } = returnValues;
@@ -280,6 +282,7 @@ export default function FleetScreen() {
     reset: resetVehicle,
     setValue: setVehicleValue,
     watch: watchVehicle,
+    formState: { errors: vehicleErrors },
   } = vehicleForm;
   const vehicleValues = watchVehicle();
   const {
@@ -333,6 +336,7 @@ export default function FleetScreen() {
     reset: resetDriver,
     setValue: setDriverValue,
     watch: watchDriver,
+    formState: { errors: driverErrors },
   } = driverForm;
   const driverValues = watchDriver();
   const {
@@ -1062,12 +1066,14 @@ export default function FleetScreen() {
                     value={vehicleName}
                     onChangeText={setVehicleName}
                     placeholder="שם הרכב"
+                    errorMessage={vehicleErrors.vehicleName?.message}
                   />
                   <RtlInput
                     value={registrationNumber}
                     onChangeText={setRegistrationNumber}
                     placeholder="מספר רישוי"
                     numericOnly
+                    errorMessage={vehicleErrors.registrationNumber?.message}
                   />
                   <XStack gap="$2" direction="rtl">
                     <RtlInput
@@ -1083,6 +1089,7 @@ export default function FleetScreen() {
                       onChangeText={setYear}
                       placeholder="שנה"
                       numericOnly
+                      errorMessage={vehicleErrors.year?.message}
                     />
                   </XStack>
                   <RtlInput
@@ -1108,6 +1115,7 @@ export default function FleetScreen() {
                     selectionMode="single"
                     date={testExpiryDate}
                     label="תאריך טסט"
+                    dateError={vehicleErrors.testExpiryDate?.message}
                     onChange={setTestExpiryDate}
                     onClear={() => setTestExpiryDate('')}
                   />
@@ -1115,6 +1123,7 @@ export default function FleetScreen() {
                     selectionMode="single"
                     date={insuranceExpiryDate}
                     label="תאריך ביטוח"
+                    dateError={vehicleErrors.insuranceExpiryDate?.message}
                     onChange={setInsuranceExpiryDate}
                     onClear={() => setInsuranceExpiryDate('')}
                   />
@@ -1137,7 +1146,12 @@ export default function FleetScreen() {
                 </>
               ) : (
                 <>
-                  <RtlInput value={driverName} onChangeText={setDriverName} placeholder="שם מלא" />
+                  <RtlInput
+                    value={driverName}
+                    onChangeText={setDriverName}
+                    placeholder="שם מלא"
+                    errorMessage={driverErrors.driverName?.message}
+                  />
                   <RtlInput
                     value={driverPhone}
                     onChangeText={setDriverPhone}
@@ -1161,6 +1175,7 @@ export default function FleetScreen() {
                     selectionMode="single"
                     date={licenseExpiryDate}
                     label="תוקף רישיון"
+                    dateError={driverErrors.licenseExpiryDate?.message}
                     onChange={setLicenseExpiryDate}
                     onClear={() => setLicenseExpiryDate('')}
                   />
@@ -1218,6 +1233,11 @@ export default function FleetScreen() {
                 </Button>
               </XStack>
               <Paragraph>רכב זמין</Paragraph>
+              {handoverErrors.selectedVehicleId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {handoverErrors.selectedVehicleId.message}
+                </Paragraph>
+              ) : null}
               {availableVehicles.length === 0 ? (
                 <Paragraph color="$gray10">אין רכבים זמינים למסירה</Paragraph>
               ) : (
@@ -1232,6 +1252,11 @@ export default function FleetScreen() {
                 ))
               )}
               <Paragraph>נהג פעיל</Paragraph>
+              {handoverErrors.selectedDriverId?.message ? (
+                <Paragraph color="$red10" accessibilityRole="alert">
+                  {handoverErrors.selectedDriverId.message}
+                </Paragraph>
+              ) : null}
               {availableDrivers.length === 0 ? (
                 <Paragraph color="$gray10">אין נהגים פעילים</Paragraph>
               ) : (
@@ -1249,6 +1274,7 @@ export default function FleetScreen() {
                 label="מועד מסירה"
                 date={startDate}
                 time={startTime}
+                errorMessage={handoverErrors.startDate?.message}
                 onChange={(date, time) => {
                   setStartDate(date);
                   setStartTime(time);
@@ -1306,6 +1332,7 @@ export default function FleetScreen() {
                 label="מועד החזרה"
                 date={endDate}
                 time={endTime}
+                errorMessage={returnErrors.endDate?.message}
                 onChange={(date, time) => {
                   setEndDate(date);
                   setEndTime(time);
@@ -1321,6 +1348,7 @@ export default function FleetScreen() {
                 value={endCondition}
                 onChangeText={setEndCondition}
                 placeholder="מצב הרכב בהחזרה"
+                errorMessage={returnErrors.endCondition?.message}
               />
               <RtlInput value={endNotes} onChangeText={setEndNotes} placeholder="הערות החזרה" />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}

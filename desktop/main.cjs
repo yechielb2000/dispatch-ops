@@ -35,10 +35,14 @@ async function startLocalServer() {
     const requested = resolve(root, `.${requestPath}`);
     const safePath = requested === root || requested.startsWith(`${root}${sep}`);
     const candidate = safePath ? requested : path.join(root, 'index.html');
-    const filePath = safePath && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
-      ? candidate
-      : path.join(root, 'index.html');
-    response.setHeader('Content-Type', contentTypes[extname(filePath)] || 'application/octet-stream');
+    const filePath =
+      safePath && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+        ? candidate
+        : path.join(root, 'index.html');
+    response.setHeader(
+      'Content-Type',
+      contentTypes[extname(filePath)] || 'application/octet-stream',
+    );
     fs.createReadStream(filePath).pipe(response);
   });
   await new Promise((resolveListen, reject) => {
@@ -77,8 +81,7 @@ function createWindow() {
         host.endsWith('.firebaseapp.com') ||
         host.endsWith('.web.app'));
     const isLocalApp =
-      popupUrl.protocol === 'http:' &&
-      (host === 'localhost' || host === '127.0.0.1');
+      popupUrl.protocol === 'http:' && (host === 'localhost' || host === '127.0.0.1');
     if (isGoogleAuth || isLocalApp) return { action: 'allow' };
     if (url.startsWith('https://') || url.startsWith('http://')) void shell.openExternal(url);
     return { action: 'deny' };
