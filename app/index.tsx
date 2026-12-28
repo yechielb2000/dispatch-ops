@@ -80,8 +80,14 @@ const tripFormSchema = z
   .superRefine((values, context) => {
     const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
     const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
-    if (!startAt) context.addIssue({ code: 'custom', path: ['startDate'], message: 'יש לבחור מועד התחלה תקין' });
-    if (!endAt) context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
+    if (!startAt)
+      context.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'יש לבחור מועד התחלה תקין',
+      });
+    if (!endAt)
+      context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
     if (startAt && endAt && endAt <= startAt) {
       context.addIssue({
         code: 'custom',

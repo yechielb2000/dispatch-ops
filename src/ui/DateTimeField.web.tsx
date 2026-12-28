@@ -35,13 +35,7 @@ const monthLabel = (value: string) =>
     year: 'numeric',
   });
 
-export function DateTimeField({
-  label,
-  date,
-  time,
-  onChange,
-  errorMessage,
-}: DateTimeFieldProps) {
+export function DateTimeField({ label, date, time, onChange, errorMessage }: DateTimeFieldProps) {
   const [open, setOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(date);
   const [draftTime, setDraftTime] = useState(time);
