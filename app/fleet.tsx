@@ -515,10 +515,10 @@ export default function FleetScreen() {
   };
 
   const showFormValidationError = (
-    validationErrors: Record<string, { message?: string } | undefined>,
-    fallback: string,
+    _validationErrors: Record<string, { message?: string } | undefined>,
+    _fallback: string,
   ) => {
-    setError(Object.values(validationErrors).find((issue) => issue?.message)?.message ?? fallback);
+    setError('');
   };
   const saveHandover = () =>
     handleHandoverSubmit(persistHandover, (validationErrors) =>
@@ -889,9 +889,8 @@ export default function FleetScreen() {
                               <XStack
                                 flex={1}
                                 minWidth={120}
-                                justifyContent="space-between"
                                 alignItems="center"
-                                gap="$1"
+                                gap="$2"
                               >
                                 <Paragraph color="$gray10" fontSize="$2">
                                   טסט עד
@@ -905,9 +904,8 @@ export default function FleetScreen() {
                               <XStack
                                 flex={1}
                                 minWidth={120}
-                                justifyContent="space-between"
                                 alignItems="center"
-                                gap="$1"
+                                gap="$2"
                               >
                                 <Paragraph color="$gray10" fontSize="$2">
                                   ביטוח עד
@@ -1233,11 +1231,6 @@ export default function FleetScreen() {
                 </Button>
               </XStack>
               <Paragraph>רכב זמין</Paragraph>
-              {handoverErrors.selectedVehicleId?.message ? (
-                <Paragraph color="$red10" accessibilityRole="alert">
-                  {handoverErrors.selectedVehicleId.message}
-                </Paragraph>
-              ) : null}
               {availableVehicles.length === 0 ? (
                 <Paragraph color="$gray10">אין רכבים זמינים למסירה</Paragraph>
               ) : (
@@ -1252,11 +1245,6 @@ export default function FleetScreen() {
                 ))
               )}
               <Paragraph>נהג פעיל</Paragraph>
-              {handoverErrors.selectedDriverId?.message ? (
-                <Paragraph color="$red10" accessibilityRole="alert">
-                  {handoverErrors.selectedDriverId.message}
-                </Paragraph>
-              ) : null}
               {availableDrivers.length === 0 ? (
                 <Paragraph color="$gray10">אין נהגים פעילים</Paragraph>
               ) : (

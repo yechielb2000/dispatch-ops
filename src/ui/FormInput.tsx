@@ -5,7 +5,7 @@ import {
   type FieldPathByValue,
   type FieldValues,
 } from 'react-hook-form';
-import { Paragraph, YStack } from 'tamagui';
+import { YStack } from 'tamagui';
 import { RtlInput } from './RtlInput';
 
 type Props<T extends FieldValues> = Omit<
@@ -37,11 +37,6 @@ export function FormInput<T extends FieldValues>({
         }}
         onBlur={field.onBlur}
       />
-      {fieldState.error?.message ? (
-        <Paragraph color="$red10" accessibilityRole="alert">
-          {fieldState.error.message}
-        </Paragraph>
-      ) : null}
     </YStack>
   );
 }

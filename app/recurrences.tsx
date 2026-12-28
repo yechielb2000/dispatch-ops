@@ -853,11 +853,6 @@ export default function RecurrencesScreen() {
                   </Button>
                 ))}
               </XStack>
-              {recurrenceErrors.customerId?.message ? (
-                <Paragraph color="$red10" accessibilityRole="alert">
-                  {recurrenceErrors.customerId.message}
-                </Paragraph>
-              ) : null}
               <RtlInput
                 value={title}
                 onChangeText={setTitle}
@@ -934,11 +929,6 @@ export default function RecurrencesScreen() {
                           </Button>
                         ))}
                       </XStack>
-                      {recurrenceErrors.weekdays?.message ? (
-                        <Paragraph color="$red10" accessibilityRole="alert">
-                          {recurrenceErrors.weekdays.message}
-                        </Paragraph>
-                      ) : null}
                     </YStack>
                   ) : null}
                   <DateRangePicker

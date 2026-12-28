@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   orderBy,
@@ -134,6 +135,11 @@ export const setCustomerActive = async (id: string, isActive: boolean) => {
   validateDocumentId(id, 'Customer');
   if (typeof isActive !== 'boolean') throw new Error('Customer active state is invalid');
   await updateDoc(doc(db, 'customers', id), { isActive, updatedAt: Timestamp.now() });
+};
+
+export const deleteCustomer = async (id: string) => {
+  validateDocumentId(id, 'Customer');
+  await deleteDoc(doc(db, 'customers', id));
 };
 
 const validateDocumentId = (id: string, label: string) => {

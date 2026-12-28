@@ -11,6 +11,7 @@ import {
   CustomerInput,
   CustomerTrip,
   createCustomer,
+  deleteCustomer,
   listenCustomers,
   listenCustomerTrips,
   setCustomerActive,
@@ -120,9 +121,23 @@ export default function CustomersScreen() {
       notes: customer.notes ?? '',
     });
     setEditingCustomerId(customer.id);
-    setSelectedCustomerId(null);
     setError('');
     setFormOpen(true);
+  };
+
+  const openEditFromDetails = (customer: Customer) => {
+    setSelectedCustomerId(null);
+    setFormOpen(false);
+    reset({
+      name: customer.name,
+      phone: customer.phone ?? '',
+      email: customer.email ?? '',
+      address: customer.address ?? '',
+      notes: customer.notes ?? '',
+    });
+    setEditingCustomerId(customer.id);
+    setError('');
+    requestAnimationFrame(() => setFormOpen(true));
   };
 
   const saveCustomer = async (values: CustomerFormValues) => {
@@ -151,6 +166,21 @@ export default function CustomersScreen() {
       setNotice(customer.isActive ? 'הלקוח הועבר לארכיון' : 'הלקוח הופעל מחדש');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'עדכון מצב הלקוח נכשל');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeCustomer = async (customer: Customer) => {
+    if (customerTrips.length > 0) return;
+    setSaving(true);
+    setError('');
+    try {
+      await deleteCustomer(customer.id);
+      setSelectedCustomerId(null);
+      setNotice('רשומת הלקוח הוסרה');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'מחיקת הלקוח נכשלה');
     } finally {
       setSaving(false);
     }
@@ -217,7 +247,7 @@ export default function CustomersScreen() {
                         'אין פרטי קשר'}
                     </Paragraph>
                   </YStack>
-                  <Button size="$2" onPress={() => openEditCustomer(customer)}>
+                  <Button size="$2" onPress={() => setSelectedCustomerId(customer.id)}>
                     עריכה
                   </Button>
                 </XStack>
@@ -319,11 +349,28 @@ export default function CustomersScreen() {
                   <Paragraph>הערות: {selectedCustomer.notes}</Paragraph>
                 ) : null}
                 <XStack flexWrap="wrap" gap="$2">
-                  <Button onPress={() => openEditCustomer(selectedCustomer)}>עריכת פרטים</Button>
-                  <Button onPress={() => toggleCustomerActive(selectedCustomer)} disabled={saving}>
+                  <Button flex={1} minWidth={130} height={44} onPress={() => openEditFromDetails(selectedCustomer)}>עריכת פרטים</Button>
+                  <Button flex={1} minWidth={130} height={44} onPress={() => toggleCustomerActive(selectedCustomer)} disabled={saving}>
                     {selectedCustomer.isActive ? 'העברה לארכיון' : 'הפעלה מחדש'}
                   </Button>
+                {customerTrips.length === 0 ? (
+                  <Button
+                    flex={1}
+                    minWidth={130}
+                    height={44}
+                    theme="red"
+                    disabled={saving}
+                    onPress={() => {
+                      if (typeof window !== 'undefined' && window.confirm(`למחוק את רשומת הלקוח ${selectedCustomer.name}?`)) {
+                        void removeCustomer(selectedCustomer);
+                      }
+                    }}
+                  >
+                    הסרת לקוח
+                  </Button>
+                ) : null}
                 </XStack>
+                {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
                 <H2>היסטוריית נסיעות ({customerTrips.length})</H2>
                 {customerTrips.length === 0 ? (
                   <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>

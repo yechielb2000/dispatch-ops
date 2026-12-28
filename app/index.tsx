@@ -33,6 +33,8 @@ import {
 } from '../src/features/calendar/calendarViews';
 import { OperationsCalendar } from '../src/features/calendar/OperationsCalendar';
 import { parseJerusalemDateTime } from '../src/lib/dateTime';
+import { jerusalemDateTimeFields } from '../src/lib/dateTime';
+import { DateTimeField } from '../src/ui/DateTimeField';
 import { listenBusinessSettings } from '../src/features/settings/repository';
 import type { BusinessSettings } from '../src/features/settings/repository';
 import { FormInput } from '../src/ui/FormInput';
@@ -52,7 +54,9 @@ const tripFormSchema = z
   .object({
     title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
     customerId: z.string().min(1, 'יש לבחור לקוח פעיל'),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך התחלה תקין'),
     startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך סיום תקין'),
     endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
     vehicleId: z.string(),
     driverId: z.string(),
@@ -73,13 +77,15 @@ const tripFormSchema = z
     notes: z.string(),
   })
   .superRefine((values, context) => {
-    const [startHour, startMinute] = values.startTime.split(':').map(Number);
-    const [endHour, endMinute] = values.endTime.split(':').map(Number);
-    if (endHour * 60 + endMinute <= startHour * 60 + startMinute) {
+    const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
+    const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
+    if (!startAt) context.addIssue({ code: 'custom', path: ['startDate'], message: 'יש לבחור מועד התחלה תקין' });
+    if (!endAt) context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
+    if (startAt && endAt && endAt <= startAt) {
       context.addIssue({
         code: 'custom',
-        path: ['endTime'],
-        message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה',
+        path: ['endDate'],
+        message: 'מועד הסיום חייב להיות מאוחר ממועד ההתחלה',
       });
     }
   });
@@ -87,7 +93,9 @@ type TripFormValues = z.infer<typeof tripFormSchema>;
 const emptyTripForm: TripFormValues = {
   title: '',
   customerId: '',
+  startDate: dateKey(new Date()),
   startTime: '09:00',
+  endDate: dateKey(new Date()),
   endTime: '10:00',
   vehicleId: '',
   driverId: '',
@@ -106,6 +114,7 @@ type InlineCustomerValues = z.infer<typeof inlineCustomerSchema>;
 export default function Home() {
   const { user, loading } = useSession();
   const [error, setError] = useState('');
+  const [tripFormError, setTripFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [calendarView, setCalendarView] = useState<CalendarView>('month');
@@ -145,7 +154,9 @@ export default function Home() {
   const {
     title,
     customerId,
+    startDate,
     startTime,
+    endDate,
     endTime,
     vehicleId,
     driverId,
@@ -319,6 +330,7 @@ export default function Home() {
     reset({
       title: activeTrip.title,
       customerId: activeTrip.customerId,
+      startDate: jerusalemDateTimeFields(activeTrip.startAt).date,
       startTime: activeTrip.startAt.toLocaleTimeString('en-GB', {
         timeZone: 'Asia/Jerusalem',
         hour: '2-digit',
@@ -331,6 +343,7 @@ export default function Home() {
         minute: '2-digit',
         hour12: false,
       }),
+      endDate: jerusalemDateTimeFields(activeTrip.endAt).date,
       origin: activeTrip.origin ?? '',
       destination: activeTrip.destination ?? '',
       price: String(activeTrip.customerPriceAgorot / 100),
@@ -358,31 +371,31 @@ export default function Home() {
   const persistTrip = async (values: TripFormValues, confirmConflicts = false) => {
     const customer = customers.find((item) => item.id === values.customerId);
     if (!customer || (!customer.isActive && !editingTripId)) {
-      setError('יש לבחור לקוח פעיל');
+      setTripFormError('יש לבחור לקוח פעיל');
       return;
     }
-    const startAt = parseJerusalemDateTime(selectedKey, values.startTime);
-    const endAt = parseJerusalemDateTime(selectedKey, values.endTime);
+    const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
+    const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
     if (!startAt || !endAt || endAt <= startAt) {
-      setError('יש לבדוק את השעות');
+      setTripFormError('יש לבדוק את השעות');
       return;
     }
     const vehicle = vehicles.find((item) => item.id === values.vehicleId);
     const driver = drivers.find((item) => item.id === values.driverId);
     if (values.vehicleId && !vehicle) {
-      setError('הרכב שנבחר אינו זמין');
+      setTripFormError('הרכב שנבחר אינו זמין');
       return;
     }
     if (values.driverId && !driver) {
-      setError('הנהג שנבחר אינו זמין');
+      setTripFormError('הנהג שנבחר אינו זמין');
       return;
     }
     if (driver && driver.status !== 'ACTIVE') {
-      setError('לא ניתן לשבץ נהג שאינו פעיל');
+      setTripFormError('לא ניתן לשבץ נהג שאינו פעיל');
       return;
     }
     if (vehicle && (vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')) {
-      setError('לא ניתן לשבץ רכב שאינו זמין');
+      setTripFormError('לא ניתן לשבץ רכב שאינו זמין');
       return;
     }
     if (
@@ -390,11 +403,11 @@ export default function Home() {
       (vehicle.status === 'IN_USE' || vehicle.currentDriverId) &&
       vehicle.currentDriverId !== values.driverId
     ) {
-      setError('הרכב מוחזק כעת בידי נהג אחר');
+      setTripFormError('הרכב מוחזק כעת בידי נהג אחר');
       return;
     }
     if (driver?.currentAssignmentId && values.vehicleId && vehicle?.currentDriverId !== driver.id) {
-      setError('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
+      setTripFormError('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
       return;
     }
     const tripData: NewTrip = {
@@ -422,11 +435,11 @@ export default function Home() {
     if (conflicts.length > 0 && !confirmConflicts) {
       setConflictConfirmationRequired(true);
       setConflictNotice('');
-      setError('');
+      setTripFormError('');
       return;
     }
     setSaving(true);
-    setError('');
+    setTripFormError('');
     try {
       const options = { knownTrips: trips, allowConflicts: confirmConflicts };
       if (editingTripId) {
@@ -444,7 +457,7 @@ export default function Home() {
         setConflictConfirmationRequired(true);
         setConflictNotice('נמצאה חפיפה שנשמרה במקביל. יש לבדוק ולאשר את השיבוץ.');
       } else {
-        setError(e instanceof Error ? e.message : 'שמירת הנסיעה נכשלה');
+        setTripFormError(e instanceof Error ? e.message : 'שמירת הנסיעה נכשלה');
       }
     } finally {
       setSaving(false);
@@ -453,11 +466,7 @@ export default function Home() {
   const runSaveTrip = (confirmConflicts: boolean) =>
     handleSubmit(
       (values) => persistTrip(values, confirmConflicts),
-      (validationErrors) =>
-        setError(
-          Object.values(validationErrors).find((issue) => issue?.message)?.message ??
-            'יש לבדוק את פרטי הנסיעה',
-        ),
+      () => setTripFormError(''),
     )();
   const saveTrip = (confirmConflicts = false) => runSaveTrip(confirmConflicts);
   const persistCustomer = async (values: InlineCustomerValues) => {
@@ -605,7 +614,7 @@ export default function Home() {
                   onPress={() => {
                     setEditingTripId(null);
                     resetTripForm();
-                    setError('');
+                    setTripFormError('');
                     setFormOpen(!formOpen);
                   }}
                 >
@@ -705,6 +714,7 @@ export default function Home() {
                       placeholder="למשל: הסעה לשדה התעופה"
                       errorMessage={tripErrors.title?.message}
                     />
+                    {tripFormError ? <Paragraph color="$red10">{tripFormError}</Paragraph> : null}
                     <Paragraph>לקוח</Paragraph>
                     <RtlInput
                       value={customerSearch}
@@ -764,7 +774,7 @@ export default function Home() {
                             vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE'
                           }
                           theme={vehicleId === vehicle.id ? 'blue' : 'alt1'}
-                          onPress={() => setVehicleId(vehicle.id)}
+                          onPress={() => setVehicleId(vehicleId === vehicle.id ? '' : vehicle.id)}
                         >
                           {vehicle.name} · {vehicle.registrationNumber}
                           {vehicle.status === 'IN_USE'
@@ -782,33 +792,33 @@ export default function Home() {
                             key={driver.id}
                             size="$2"
                             theme={driverId === driver.id ? 'blue' : 'alt1'}
-                            onPress={() => setDriverId(driver.id)}
+                            onPress={() => setDriverId(driverId === driver.id ? '' : driver.id)}
                           >
                             {driver.fullName}
                             {driver.currentAssignmentId ? ' · מחזיק ברכב' : ''}
                           </Button>
                         ))}
                     </XStack>
-                    <XStack gap="$2">
-                      <YStack flex={1}>
-                        <Paragraph>משעה</Paragraph>
-                        <RtlInput
-                          value={startTime}
-                          onChangeText={setStartTime}
-                          placeholder="09:00"
-                          errorMessage={tripErrors.startTime?.message}
-                        />
-                      </YStack>
-                      <YStack flex={1}>
-                        <Paragraph>עד שעה</Paragraph>
-                        <RtlInput
-                          value={endTime}
-                          onChangeText={setEndTime}
-                          placeholder="10:00"
-                          errorMessage={tripErrors.endTime?.message}
-                        />
-                      </YStack>
-                    </XStack>
+                    <DateTimeField
+                      label="מועד התחלה"
+                      date={startDate}
+                      time={startTime}
+                      onChange={(date, time) => {
+                        setValue('startDate', date, { shouldDirty: true });
+                        setStartTime(time);
+                      }}
+                      errorMessage={tripErrors.startDate?.message ?? tripErrors.startTime?.message}
+                    />
+                    <DateTimeField
+                      label="מועד סיום"
+                      date={endDate}
+                      time={endTime}
+                      onChange={(date, time) => {
+                        setValue('endDate', date, { shouldDirty: true });
+                        setEndTime(time);
+                      }}
+                      errorMessage={tripErrors.endDate?.message ?? tripErrors.endTime?.message}
+                    />
                     <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא" />
                     <RtlInput value={destination} onChangeText={setDestination} placeholder="יעד" />
                     <XStack gap="$2">
