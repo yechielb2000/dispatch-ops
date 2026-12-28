@@ -37,13 +37,14 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           height={58}
           paddingHorizontal="$4"
           alignItems="center"
+          gap="$3"
           backgroundColor={appTheme.color.sidebarHeader}
         >
           <Image
             accessibilityLabel="Dispatch Ops"
             source={require('../../assets/branding/app-icon.png')}
             resizeMode="contain"
-            style={{ width: 36, height: 36, marginRight: 10, borderRadius: 6 }}
+            style={{ width: 36, height: 36, borderRadius: 6 }}
           />
           <Paragraph color="white" fontSize="$5" fontWeight="800">
             ניהול נסיעות
