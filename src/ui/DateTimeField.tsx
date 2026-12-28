@@ -9,6 +9,7 @@ type DateTimeFieldProps = {
   date: string;
   time: string;
   onChange: (date: string, time: string) => void;
+  errorMessage?: string;
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -64,7 +65,7 @@ const monthLabel = (month: string) =>
     year: 'numeric',
   });
 
-export function DateTimeField({ label, date, time, onChange }: DateTimeFieldProps) {
+export function DateTimeField({ label, date, time, onChange, errorMessage }: DateTimeFieldProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(date);
   const [draftTime, setDraftTime] = useState(time);
@@ -123,9 +124,17 @@ export function DateTimeField({ label, date, time, onChange }: DateTimeFieldProp
           justifyContent="flex-start"
           onPress={openPicker}
           width="100%"
+          borderColor={errorMessage ? '$red9' : undefined}
+          borderWidth={errorMessage ? 2 : undefined}
+          accessibilityHint={errorMessage}
         >
           {date ? `${dateLabel(date)} · ${time}` : 'בחירת מועד'}
         </Button>
+        {errorMessage ? (
+          <Paragraph color="$red10" accessibilityRole="alert">
+            {errorMessage}
+          </Paragraph>
+        ) : null}
       </YStack>
       {Platform.OS !== 'android' ? (
         <Modal

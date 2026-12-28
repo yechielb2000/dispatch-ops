@@ -117,6 +117,7 @@ export default function TripsScreen() {
     reset: resetDuplicateForm,
     setValue: setDuplicateValue,
     watch: watchDuplicate,
+    formState: { errors: duplicateErrors },
   } = duplicateForm;
   const duplicateDate = watchDuplicate('date');
   const setDuplicateDate = (value: string) =>
@@ -573,6 +574,7 @@ export default function TripsScreen() {
                   setConflictNotice('');
                 }}
                 placeholder="YYYY-MM-DD"
+                errorMessage={duplicateErrors.date?.message}
               />
               {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}
               {conflicts.map((item) => (
