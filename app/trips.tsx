@@ -8,6 +8,7 @@ import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
 import {
   createTrip,
+  deleteTrip,
   getAllTrips,
   listenAllTrips,
   listenTripActivity,
@@ -291,6 +292,20 @@ export default function TripsScreen() {
         ),
     )();
 
+  const removeTrip = async (trip: Trip) => {
+    setSaving(true);
+    setError('');
+    try {
+      await deleteTrip(trip.id, trips);
+      setSelectedTrip(null);
+      setNotice('הנסיעה הוסרה');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'הסרת הנסיעה נכשלה');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const activityText = (item: TripActivity) => {
     if (item.action === 'status_changed' && item.fromStatus && item.toStatus) {
       return `${statusLabels[item.fromStatus]} ← ${statusLabels[item.toStatus]}`;
@@ -514,6 +529,22 @@ export default function TripsScreen() {
                   >
                     לוח שנה
                   </Button>
+                  {selectedTrip.status === 'cancelled' ? (
+                    <Button
+                      theme="red"
+                      disabled={saving}
+                      onPress={() => {
+                        if (
+                          typeof window !== 'undefined' &&
+                          window.confirm(`להסיר את הנסיעה ${selectedTrip.title}?`)
+                        ) {
+                          void removeTrip(selectedTrip);
+                        }
+                      }}
+                    >
+                      הסרת נסיעה
+                    </Button>
+                  ) : null}
                 </XStack>
                 <H2>היסטוריית שינויים</H2>
                 {activity.length === 0 ? (

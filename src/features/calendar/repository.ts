@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -772,4 +773,31 @@ export const updateTripStatus = async (
     });
     writeScheduleStates(transaction, states, now);
   });
+};
+
+export const deleteTrip = async (id: string, knownTrips: Trip[] = []) => {
+  const tripRef = doc(db, 'trips', id);
+  const now = Timestamp.now();
+  await runTransaction(db, async (transaction) => {
+    const tripSnapshot = await transaction.get(tripRef);
+    if (!tripSnapshot.exists()) throw new Error('Trip does not exist');
+    const trip = existingTripSource(tripSnapshot.data(), id);
+    if (trip.status !== 'cancelled') throw new Error('Only cancelled trips can be removed');
+    const specs = existingTripResourceSpecs(trip);
+    const states = await readScheduleStates(transaction, specs, [...knownTrips, trip]);
+    for (const state of states.values()) {
+      state.reservations.splice(
+        0,
+        state.reservations.length,
+        ...state.reservations.filter((item) => item.tripId !== id),
+      );
+    }
+    transaction.delete(tripRef);
+    writeScheduleStates(transaction, states, now);
+  });
+
+  const activitySnapshot = await getDocs(
+    query(collection(db, 'tripActivity'), where('tripId', '==', id)),
+  );
+  await Promise.all(activitySnapshot.docs.map((activityDoc) => deleteDoc(activityDoc.ref)));
 };
