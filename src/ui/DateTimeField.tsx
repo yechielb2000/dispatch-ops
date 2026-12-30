@@ -115,7 +115,7 @@ export function DateTimeField({
       return;
     }
     const initial = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayKey();
-    const initialTime = /^([01]\d|2[0-3]):([0-5]\d$/.test(time) ? time : '09:00';
+    const initialTime = /^([01]\d|2[0-3]):([0-5]\d)$/.test(time) ? time : '09:00';
     setDraftDate(initial);
     setDraftTime(initialTime);
     setVisibleMonth(initial.slice(0, 7));

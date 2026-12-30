@@ -59,6 +59,7 @@ ipcMain.handle('desktop:install-update', async () => {
       message: `גרסה ${latestUpdate} מוכנה להתקנה. להפעיל מחדש את האפליקציה עכשיו?`,
     });
     if (choice.response === 0) autoUpdater.quitAndInstall();
+    latestUpdate = null;
     return { status: 'downloaded' };
   } catch (error) {
     return { status: 'error', message: error instanceof Error ? error.message : String(error) };
