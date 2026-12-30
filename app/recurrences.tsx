@@ -5,6 +5,7 @@ import { RtlInput } from '../src/ui/RtlInput';
 import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
+import { DateTimeField } from '../src/ui/DateTimeField';
 import { useSession } from '../src/features/auth/useSession';
 import {
   editTrip,
@@ -195,6 +196,8 @@ export default function RecurrencesScreen() {
   const [seriesId, setSeriesId] = useState('');
   const [editingSeries, setEditingSeries] = useState<TripSeries | null>(null);
   const [editingOccurrence, setEditingOccurrence] = useState<Trip | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
   const recurrenceForm = useForm<RecurrenceFormValues>({
     resolver: zodResolver(recurrenceSchema),
     defaultValues: defaultRecurrenceForm(),
@@ -330,6 +333,8 @@ export default function RecurrencesScreen() {
     reset(defaultRecurrenceForm());
     setConflicts([]);
     setConflictConfirmationRequired(false);
+    setPreviewOpen(false);
+    setCustomerSearch('');
   };
 
   const openNewSeries = () => {
@@ -828,23 +833,34 @@ export default function RecurrencesScreen() {
                 </Button>
               </XStack>
               <Paragraph>לקוח</Paragraph>
-              <XStack flexWrap="wrap" gap="$2">
-                {selectableCustomers.map((customer) => (
-                  <Button
-                    key={customer.id}
-                    size="$2"
-                    theme={customerId === customer.id ? 'blue' : 'alt1'}
-                    onPress={() => setCustomerId(customer.id)}
-                  >
-                    {customer.name}
-                  </Button>
-                ))}
-              </XStack>
-              {recurrenceErrors.customerId?.message ? (
-                <Paragraph color="$red10" accessibilityRole="alert">
-                  {recurrenceErrors.customerId.message}
-                </Paragraph>
+              <RtlInput
+                value={customerSearch}
+                onChangeText={setCustomerSearch}
+                placeholder="חיפוש לקוח"
+                errorMessage={recurrenceErrors.customerId?.message}
+              />
+              {selectedCustomer ? (
+                <Paragraph color="$gray10">נבחר: {selectedCustomer.name}</Paragraph>
               ) : null}
+              {customerSearch.trim().length >= 2
+                ? selectableCustomers
+                    .filter((c) =>
+                      c.name
+                        .toLocaleLowerCase()
+                        .includes(customerSearch.trim().toLocaleLowerCase()),
+                    )
+                    .map((c) => (
+                      <Button
+                        key={c.id}
+                        size="$3"
+                        theme={customerId === c.id ? 'blue' : 'alt1'}
+                        onPress={() => setCustomerId(c.id)}
+                      >
+                        {customerId === c.id ? '✓ ' : ''}
+                        {c.name}
+                      </Button>
+                    ))
+                : null}
               <RtlInput
                 value={title}
                 onChangeText={setTitle}
@@ -942,22 +958,22 @@ export default function RecurrencesScreen() {
               )}
               <XStack gap="$2">
                 <YStack flex={1}>
-                  <Paragraph>משעה</Paragraph>
-                  <RtlInput
-                    value={startTime}
-                    onChangeText={setStartTime}
-                    placeholder="09:00"
-                    keyboardType="numbers-and-punctuation"
+                  <DateTimeField
+                    label="משעה"
+                    date={startDate}
+                    time={startTime}
+                    mode="time"
+                    onChange={(_, time) => setStartTime(time)}
                     errorMessage={recurrenceErrors.startTime?.message}
                   />
                 </YStack>
                 <YStack flex={1}>
-                  <Paragraph>עד שעה</Paragraph>
-                  <RtlInput
-                    value={endTime}
-                    onChangeText={setEndTime}
-                    placeholder="10:00"
-                    keyboardType="numbers-and-punctuation"
+                  <DateTimeField
+                    label="עד שעה"
+                    date={startDate}
+                    time={endTime}
+                    mode="time"
+                    onChange={(_, time) => setEndTime(time)}
                     errorMessage={recurrenceErrors.endTime?.message}
                   />
                 </YStack>
@@ -1030,21 +1046,35 @@ export default function RecurrencesScreen() {
               <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
               {!editingOccurrence ? (
                 <YStack padding="$3" gap="$2" backgroundColor="$gray2">
-                  <Paragraph fontWeight="700">
-                    תצוגה מקדימה · {previewResult.dates.length} נסיעות
-                  </Paragraph>
-                  {previewResult.error ? (
-                    <Paragraph color="$red10">{previewResult.error}</Paragraph>
-                  ) : null}
-                  {previewResult.dates.slice(0, 8).map((date) => (
-                    <Paragraph key={date}>
-                      {date} · {startTime}–{endTime}
-                    </Paragraph>
-                  ))}
-                  {previewResult.dates.length > 8 ? (
-                    <Paragraph color="$gray10">
-                      ועוד {previewResult.dates.length - 8} תאריכים
-                    </Paragraph>
+                  <Button
+                    size="$3"
+                    theme="alt1"
+                    onPress={() => setPreviewOpen((open) => !open)}
+                    accessibilityLabel="תצוגה מקדימה"
+                  >
+                    {previewOpen
+                      ? 'הסתרת תצוגה מקדימה'
+                      : `תצוגה מקדימה · ${previewResult.dates.length} נסיעות`}
+                  </Button>
+                  {previewOpen ? (
+                    <YStack gap="$2">
+                      {previewResult.error ? (
+                        <Paragraph color="$red10">{previewResult.error}</Paragraph>
+                      ) : null}
+                      {previewResult.dates.slice(0, 8).map((date) => (
+                        <Paragraph key={date}>
+                          {date} · {startTime}–{endTime}
+                        </Paragraph>
+                      ))}
+                      {previewResult.dates.length > 8 ? (
+                        <Paragraph color="$gray10">
+                          ועוד {previewResult.dates.length - 8} תאריכים
+                        </Paragraph>
+                      ) : null}
+                      {!previewResult.error && previewResult.dates.length === 0 ? (
+                        <Paragraph color="$gray10">אין מופעים להצגה</Paragraph>
+                      ) : null}
+                    </YStack>
                   ) : null}
                 </YStack>
               ) : null}

@@ -10,6 +10,7 @@ type DateTimeFieldProps = {
   time: string;
   onChange: (date: string, time: string) => void;
   errorMessage?: string;
+  mode?: 'datetime' | 'time';
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -65,15 +66,35 @@ const monthLabel = (month: string) =>
     year: 'numeric',
   });
 
-export function DateTimeField({ label, date, time, onChange, errorMessage }: DateTimeFieldProps) {
+export function DateTimeField({
+  label,
+  date,
+  time,
+  onChange,
+  errorMessage,
+  mode = 'datetime',
+}: DateTimeFieldProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(date);
   const [draftTime, setDraftTime] = useState(time);
   const [visibleMonth, setVisibleMonth] = useState((date || todayKey()).slice(0, 7));
   const value = toDate(date, time);
+  const timeOnly = mode === 'time';
 
   const openPicker = () => {
     if (Platform.OS === 'android') {
+      if (timeOnly) {
+        DateTimePickerAndroid.open({
+          value,
+          mode: 'time',
+          is24Hour: true,
+          onChange: (event, selectedTime) => {
+            if (event.type !== 'set' || !selectedTime) return;
+            onChange(date, toFields(selectedTime).time);
+          },
+        });
+        return;
+      }
       DateTimePickerAndroid.open({
         value,
         mode: 'date',
@@ -94,7 +115,7 @@ export function DateTimeField({ label, date, time, onChange, errorMessage }: Dat
       return;
     }
     const initial = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayKey();
-    const initialTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '09:00';
+    const initialTime = /^([01]\d|2[0-3]):([0-5]\d$/.test(time) ? time : '09:00';
     setDraftDate(initial);
     setDraftTime(initialTime);
     setVisibleMonth(initial.slice(0, 7));
@@ -119,7 +140,7 @@ export function DateTimeField({ label, date, time, onChange, errorMessage }: Dat
         </Paragraph>
         <Button
           theme="alt1"
-          accessibilityLabel={`${label}: ${date} ${time}`}
+          accessibilityLabel={`${label}: ${timeOnly ? time : `${date} ${time}`}`}
           direction="rtl"
           justifyContent="flex-start"
           onPress={openPicker}
@@ -128,7 +149,7 @@ export function DateTimeField({ label, date, time, onChange, errorMessage }: Dat
           borderWidth={errorMessage ? 2 : undefined}
           accessibilityHint={errorMessage}
         >
-          {date ? `${dateLabel(date)} · ${time}` : 'בחירת מועד'}
+          {timeOnly ? time || 'בחירת שעה' : date ? `${dateLabel(date)} · ${time}` : 'בחירת מועד'}
         </Button>
         {errorMessage ? (
           <Paragraph color="$red10" accessibilityRole="alert">
@@ -158,56 +179,60 @@ export function DateTimeField({ label, date, time, onChange, errorMessage }: Dat
                 </Button>
               </XStack>
               <Paragraph color="$gray10" textAlign="right">
-                בחרו תאריך ושעה
+                {timeOnly ? 'בחרו שעה' : 'בחרו תאריך ושעה'}
               </Paragraph>
-              <XStack justifyContent="space-between" alignItems="center" direction="rtl">
-                <Button
-                  size="$2"
-                  chromeless
-                  onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}
-                >
-                  החודש הקודם
-                </Button>
-                <Paragraph fontWeight="700">{monthLabel(visibleMonth)}</Paragraph>
-                <Button
-                  size="$2"
-                  chromeless
-                  onPress={() => setVisibleMonth(shiftMonth(visibleMonth, 1))}
-                >
-                  החודש הבא
-                </Button>
-              </XStack>
-              <XStack flexWrap="wrap" direction="rtl">
-                {['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((day) => (
-                  <Paragraph
-                    key={day}
-                    textAlign="center"
-                    width="14.28%"
-                    padding="$2"
-                    fontWeight="700"
-                  >
-                    {day}
-                  </Paragraph>
-                ))}
-                {cells.map((dateKey, index) =>
-                  dateKey ? (
+              {!timeOnly ? (
+                <>
+                  <XStack justifyContent="space-between" alignItems="center" direction="rtl">
                     <Button
-                      key={dateKey}
                       size="$2"
-                      width="14.28%"
-                      height={42}
-                      paddingHorizontal={0}
-                      theme={dateKey === draftDate ? 'blue' : 'alt1'}
-                      accessibilityLabel={dateLabel(dateKey)}
-                      onPress={() => setDraftDate(dateKey)}
+                      chromeless
+                      onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}
                     >
-                      {Number(dateKey.slice(-2))}
+                      החודש הקודם
                     </Button>
-                  ) : (
-                    <YStack key={`empty-${index}`} width="14.28%" height={42} />
-                  ),
-                )}
-              </XStack>
+                    <Paragraph fontWeight="700">{monthLabel(visibleMonth)}</Paragraph>
+                    <Button
+                      size="$2"
+                      chromeless
+                      onPress={() => setVisibleMonth(shiftMonth(visibleMonth, 1))}
+                    >
+                      החודש הבא
+                    </Button>
+                  </XStack>
+                  <XStack flexWrap="wrap" direction="rtl">
+                    {['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((day) => (
+                      <Paragraph
+                        key={day}
+                        textAlign="center"
+                        width="14.28%"
+                        padding="$2"
+                        fontWeight="700"
+                      >
+                        {day}
+                      </Paragraph>
+                    ))}
+                    {cells.map((dateKey, index) =>
+                      dateKey ? (
+                        <Button
+                          key={dateKey}
+                          size="$2"
+                          width="14.28%"
+                          height={42}
+                          paddingHorizontal={0}
+                          theme={dateKey === draftDate ? 'blue' : 'alt1'}
+                          accessibilityLabel={dateLabel(dateKey)}
+                          onPress={() => setDraftDate(dateKey)}
+                        >
+                          {Number(dateKey.slice(-2))}
+                        </Button>
+                      ) : (
+                        <YStack key={`empty-${index}`} width="14.28%" height={42} />
+                      ),
+                    )}
+                  </XStack>
+                </>
+              ) : null}
               <YStack gap="$2" alignItems="center">
                 <Paragraph fontWeight="700">שעת המועד</Paragraph>
                 <Paragraph fontSize="$8" fontWeight="700" color="$blue10">
@@ -263,7 +288,7 @@ export function DateTimeField({ label, date, time, onChange, errorMessage }: Dat
                     setPickerOpen(false);
                   }}
                 >
-                  בחירת מועד
+                  {timeOnly ? 'בחירת שעה' : 'בחירת מועד'}
                 </Button>
               </XStack>
             </Card>
