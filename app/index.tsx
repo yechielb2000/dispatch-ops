@@ -507,8 +507,7 @@ export default function Home() {
       setSaving(false);
     }
   };
-  const runSaveCustomer = () =>
-    handleInlineCustomerSubmit(persistCustomer, () => setError(''))();
+  const runSaveCustomer = () => handleInlineCustomerSubmit(persistCustomer, () => setError(''))();
   const saveCustomer = runSaveCustomer;
   if (!firebaseConfigured)
     return (

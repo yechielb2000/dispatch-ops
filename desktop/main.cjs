@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -6,6 +7,63 @@ const { extname, resolve, sep } = require('node:path');
 
 const isDev = !app.isPackaged;
 let localServer;
+let updateCheckInProgress = false;
+let latestUpdate = null;
+
+autoUpdater.autoDownload = false;
+autoUpdater.autoInstallOnAppQuit = true;
+autoUpdater.allowPrerelease = false;
+
+function compareVersions(left, right) {
+  const parse = (version) =>
+    version.split(/[.+-]/, 1)[0] ? (version.match(/\d+/g)?.map(Number) ?? []) : [];
+  const a = parse(left);
+  const b = parse(right);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+ipcMain.handle('desktop:version', () => app.getVersion());
+ipcMain.handle('desktop:check-updates', async () => {
+  if (isDev || process.platform !== 'win32') return { status: 'unavailable' };
+  if (updateCheckInProgress) return { status: 'checking' };
+  updateCheckInProgress = true;
+  latestUpdate = null;
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    const version = result?.updateInfo?.version;
+    if (version && compareVersions(version, app.getVersion()) > 0) {
+      latestUpdate = version;
+      return { status: 'available', version };
+    }
+    return { status: 'current' };
+  } catch (error) {
+    return { status: 'error', message: error instanceof Error ? error.message : String(error) };
+  } finally {
+    updateCheckInProgress = false;
+  }
+});
+ipcMain.handle('desktop:install-update', async () => {
+  if (isDev || process.platform !== 'win32' || !latestUpdate) return { status: 'unavailable' };
+  try {
+    await autoUpdater.downloadUpdate();
+    const choice = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['הפעלה מחדש ועדכון', 'מאוחר יותר'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'העדכון מוכן',
+      message: `גרסה ${latestUpdate} מוכנה להתקנה. להפעיל מחדש את האפליקציה עכשיו?`,
+    });
+    if (choice.response === 0) autoUpdater.quitAndInstall();
+    return { status: 'downloaded' };
+  } catch (error) {
+    return { status: 'error', message: error instanceof Error ? error.message : String(error) };
+  }
+});
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -61,6 +119,7 @@ function createWindow() {
     backgroundColor: '#f8f9fa',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -105,6 +164,12 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  autoUpdater.setFeedURL({
+    provider: 'github',
+    owner: 'yechielb2000',
+    repo: 'dispatch-ops',
+    releaseType: 'release',
+  });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

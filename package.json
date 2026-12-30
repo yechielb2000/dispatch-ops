@@ -28,6 +28,7 @@
     "@tamagui/config": "1.135.0",
     "@tanstack/react-table": "8",
     "agy": "^0.0.0",
+    "electron-updater": "^6.6.2",
     "expo": "~54.0.0",
     "expo-build-properties": "~1.0.10",
     "expo-file-system": "~19.0.24",
@@ -68,6 +69,14 @@
       "desktop/**/*",
       "desktop-dist/**/*",
       "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "yechielb2000",
+        "repo": "dispatch-ops",
+        "releaseType": "release"
+      }
     ],
     "win": {
       "icon": "assets/branding/app-icon.ico",
