@@ -27,6 +27,7 @@
     "@react-navigation/drawer": "^7.15.0",
     "@tamagui/config": "1.135.0",
     "@tanstack/react-table": "8",
+    "agy": "^0.0.0",
     "expo": "~54.0.0",
     "expo-build-properties": "~1.0.10",
     "expo-file-system": "~19.0.24",
