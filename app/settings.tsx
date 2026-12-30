@@ -20,6 +20,7 @@ import { FormInput } from '../src/ui/FormInput';
 import { useForm, useController } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { desktopUpdates, type UpdateCheckResult } from '../src/features/settings/desktopUpdates';
 
 const settingsSchema = z.object({
   businessName: z.string(),
@@ -66,6 +67,53 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [desktopVersion, setDesktopVersion] = useState<string | null>(null);
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+
+  useEffect(() => {
+    if (!desktopUpdates) return;
+    void desktopUpdates
+      .getVersion()
+      .then(setDesktopVersion)
+      .catch(() => setDesktopVersion('—'));
+  }, []);
+
+  const checkForDesktopUpdates = async () => {
+    if (!desktopUpdates) return;
+    setCheckingUpdates(true);
+    setUpdateCheck(null);
+    try {
+      setUpdateCheck(await desktopUpdates.checkForUpdates());
+    } catch (cause) {
+      setUpdateCheck({
+        status: 'error',
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
+
+  const installDesktopUpdate = async () => {
+    if (!desktopUpdates) return;
+    setInstallingUpdate(true);
+    try {
+      const result = await desktopUpdates.installUpdate();
+      if (result.status === 'error')
+        setUpdateCheck({ status: 'error', message: result.message ?? 'הורדת העדכון נכשלה' });
+      else if (result.status === 'unavailable')
+        setUpdateCheck({ status: 'error', message: 'לא ניתן להפעיל את העדכון כרגע' });
+    } catch (cause) {
+      setUpdateCheck({
+        status: 'error',
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
+    } finally {
+      setInstallingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -203,6 +251,36 @@ export default function SettingsScreen() {
       <PageHeader title="הגדרות" description="פרטי העסק והעדפות המערכת" />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={800} gap="$4">
+          {desktopUpdates ? (
+            <Card elevate padding="$4" gap="$3">
+              <H2>עדכוני אפליקציה</H2>
+              <Paragraph>גרסה מותקנת: {desktopVersion ?? 'טוען…'}</Paragraph>
+              <Button
+                onPress={checkForDesktopUpdates}
+                disabled={checkingUpdates || installingUpdate}
+              >
+                {checkingUpdates ? 'בודק עדכונים…' : 'בדיקת עדכונים'}
+              </Button>
+              {updateCheck?.status === 'current' ? <Paragraph>האפליקציה מעודכנת.</Paragraph> : null}
+              {updateCheck?.status === 'available' ? (
+                <>
+                  <Paragraph>גרסה חדשה זמינה: {updateCheck.version}</Paragraph>
+                  <Button theme="blue" onPress={installDesktopUpdate} disabled={installingUpdate}>
+                    {installingUpdate ? 'מוריד עדכון…' : 'עדכון לגרסה החדשה'}
+                  </Button>
+                </>
+              ) : null}
+              {updateCheck?.status === 'checking' ? (
+                <Paragraph>בדיקת עדכונים כבר מתבצעת.</Paragraph>
+              ) : null}
+              {updateCheck?.status === 'unavailable' ? (
+                <Paragraph>בדיקת עדכונים זמינה בגרסת Windows המותקנת.</Paragraph>
+              ) : null}
+              {updateCheck?.status === 'error' ? (
+                <Paragraph color="$red10">בדיקת העדכון נכשלה: {updateCheck.message}</Paragraph>
+              ) : null}
+            </Card>
+          ) : null}
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
