@@ -58,7 +58,9 @@ function toFunctionDeclarations(descriptors: ToolDescriptor[]): FunctionDeclarat
   }));
 }
 
-function toHistoryContents(messages: Array<{ role: 'user' | 'assistant'; content: string }>): Content[] {
+function toHistoryContents(
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>,
+): Content[] {
   return messages.map((msg) => ({
     role: msg.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: msg.content }],

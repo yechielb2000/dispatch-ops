@@ -56,7 +56,10 @@ const customerFields = (input: CustomerInput) => ({
   notes: input.notes?.trim() || '',
 });
 
-const mapCustomerDoc = (customerDoc: { id: string; data: () => Record<string, unknown> }): Customer => {
+const mapCustomerDoc = (customerDoc: {
+  id: string;
+  data: () => Record<string, unknown>;
+}): Customer => {
   const data = customerDoc.data();
   return {
     id: customerDoc.id,

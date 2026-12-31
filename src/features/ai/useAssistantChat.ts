@@ -82,7 +82,10 @@ export function useAssistantChat(userId: string | undefined) {
               if (last && last.role === 'assistant') {
                 return [...prev.slice(0, -1), { ...last, content: last.content + delta }];
               }
-              return [...prev, { id: `assistant-${Date.now()}`, role: 'assistant', content: delta }];
+              return [
+                ...prev,
+                { id: `assistant-${Date.now()}`, role: 'assistant', content: delta },
+              ];
             });
           },
           onToolCall: async (toolName, args) => {

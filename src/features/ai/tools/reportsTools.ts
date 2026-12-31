@@ -34,7 +34,12 @@ export const reportsTools: AppTool<any, any>[] = [
       let outstandingCustomerAgorot = 0;
       const byCustomer = new Map<
         string,
-        { customerId: string; customerName: string; tripCount: number; revenueWithVatAgorot: number }
+        {
+          customerId: string;
+          customerName: string;
+          tripCount: number;
+          revenueWithVatAgorot: number;
+        }
       >();
 
       for (const trip of trips) {

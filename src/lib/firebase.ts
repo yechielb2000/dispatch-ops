@@ -26,7 +26,12 @@ export const db = getFirestore(firebaseApp);
 const appCheckSiteKey = process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_RECAPTCHA_KEY;
 const appCheckDebugToken = process.env.EXPO_PUBLIC_FIREBASE_APP_CHECK_DEBUG_TOKEN;
 
-if (firebaseConfigured && Platform.OS === 'web' && typeof window !== 'undefined' && appCheckSiteKey) {
+if (
+  firebaseConfigured &&
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  appCheckSiteKey
+) {
   if (__DEV__) {
     (
       window as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean | string }

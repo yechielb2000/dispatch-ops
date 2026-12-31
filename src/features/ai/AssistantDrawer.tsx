@@ -39,12 +39,7 @@ export function AssistantDrawer({ userId, isRtl }: AssistantDrawerProps) {
 
   if (!open) {
     return (
-      <YStack
-        position="absolute"
-        bottom={20}
-        right={20}
-        zIndex={1000}
-      >
+      <YStack position="absolute" bottom={20} right={20} zIndex={1000}>
         <Button
           onPress={() => setOpen(true)}
           accessibilityLabel={t('assistant.openLabel')}
@@ -134,9 +129,7 @@ export function AssistantDrawer({ userId, isRtl }: AssistantDrawerProps) {
               paddingHorizontal={12}
               paddingVertical={8}
               borderRadius={appTheme.radius.control}
-              backgroundColor={
-                msg.role === 'user' ? appTheme.color.accent : appTheme.color.canvas
-              }
+              backgroundColor={msg.role === 'user' ? appTheme.color.accent : appTheme.color.canvas}
               borderWidth={msg.role === 'user' ? 0 : 1}
               borderColor={appTheme.color.border}
             >
@@ -166,9 +159,7 @@ export function AssistantDrawer({ userId, isRtl }: AssistantDrawerProps) {
             borderRadius={appTheme.radius.control}
             borderWidth={1}
             borderColor={
-              pendingConfirmation.request.risk === 'destructive'
-                ? '#dc2626'
-                : appTheme.color.accent
+              pendingConfirmation.request.risk === 'destructive' ? '#dc2626' : appTheme.color.accent
             }
             backgroundColor={appTheme.color.canvas}
             gap={8}
