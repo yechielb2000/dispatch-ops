@@ -3,6 +3,8 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -54,26 +56,64 @@ const customerFields = (input: CustomerInput) => ({
   notes: input.notes?.trim() || '',
 });
 
+const mapCustomerDoc = (customerDoc: { id: string; data: () => Record<string, unknown> }): Customer => {
+  const data = customerDoc.data();
+  return {
+    id: customerDoc.id,
+    name: String(data.name ?? ''),
+    phone: typeof data.phone === 'string' ? data.phone : undefined,
+    email: typeof data.email === 'string' ? data.email : undefined,
+    address: typeof data.address === 'string' ? data.address : undefined,
+    notes: typeof data.notes === 'string' ? data.notes : undefined,
+    isActive: typeof data.isActive === 'boolean' ? data.isActive : data.active !== false,
+  };
+};
+
 export const listenCustomers = (next: (items: Customer[]) => void, fail: (error: Error) => void) =>
   onSnapshot(
     query(collection(db, 'customers'), orderBy('name')),
-    (snapshot) =>
-      next(
-        snapshot.docs.map((customerDoc) => {
-          const data = customerDoc.data();
-          return {
-            id: customerDoc.id,
-            name: String(data.name ?? ''),
-            phone: typeof data.phone === 'string' ? data.phone : undefined,
-            email: typeof data.email === 'string' ? data.email : undefined,
-            address: typeof data.address === 'string' ? data.address : undefined,
-            notes: typeof data.notes === 'string' ? data.notes : undefined,
-            isActive: typeof data.isActive === 'boolean' ? data.isActive : data.active !== false,
-          };
-        }),
-      ),
+    (snapshot) => next(snapshot.docs.map(mapCustomerDoc)),
     fail,
   );
+
+export const getCustomers = async (): Promise<Customer[]> => {
+  const snapshot = await getDocs(query(collection(db, 'customers'), orderBy('name')));
+  return snapshot.docs.map(mapCustomerDoc);
+};
+
+export const getCustomerById = async (id: string): Promise<Customer | null> => {
+  const snapshot = await getDoc(doc(db, 'customers', id));
+  if (!snapshot.exists()) return null;
+  return mapCustomerDoc(snapshot);
+};
+
+export const getCustomerTrips = async (customerId: string): Promise<CustomerTrip[]> => {
+  const snapshot = await getDocs(
+    query(collection(db, 'trips'), where('customerId', '==', customerId)),
+  );
+  const trips: CustomerTrip[] = [];
+  for (const tripDoc of snapshot.docs) {
+    const data = tripDoc.data();
+    if (!(data.startAt instanceof Timestamp)) {
+      throw new Error(`Trip ${tripDoc.id} has no valid startAt timestamp`);
+    }
+    if (
+      data.status !== undefined &&
+      (typeof data.status !== 'string' || !tripStatuses.includes(data.status as TripStatus))
+    ) {
+      throw new Error(`Trip ${tripDoc.id} has an invalid status`);
+    }
+    const status = (data.status as TripStatus | undefined) ?? 'planned';
+    trips.push({
+      id: tripDoc.id,
+      title: String(data.title ?? 'נסיעה'),
+      startAt: data.startAt.toDate(),
+      status,
+    });
+  }
+  trips.sort((a, b) => b.startAt.getTime() - a.startAt.getTime());
+  return trips;
+};
 
 export const listenCustomerTrips = (
   customerId: string,

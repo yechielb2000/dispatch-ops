@@ -415,3 +415,31 @@ export const listenPaymentsBetween = (
     },
     fail,
   );
+
+const once = <T>(
+  subscribe: (next: (items: T) => void, fail: (error: Error) => void) => () => void,
+): Promise<T> =>
+  new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribe: (() => void) | undefined;
+    unsubscribe = subscribe(
+      (items) => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        resolve(items);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        reject(error);
+      },
+    );
+  });
+
+export const getTripPayments = (tripId: string): Promise<Payment[]> =>
+  once((next, fail) => listenTripPayments(tripId, next, fail));
+
+export const getPaymentsBetween = (from: Date, to: Date): Promise<Payment[]> =>
+  once((next, fail) => listenPaymentsBetween(from, to, next, fail));

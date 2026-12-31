@@ -19,6 +19,7 @@ import { appTheme } from '../src/ui/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { initializeI18n } from '../src/i18n';
+import { AssistantDrawer } from '../src/features/ai/AssistantDrawer';
 
 export default function RootLayout() {
   const { t, i18n } = useTranslation();
@@ -176,6 +177,7 @@ export default function RootLayout() {
               />
             </Drawer>
           )}
+          {user ? <AssistantDrawer userId={user.uid} isRtl={isRtl} /> : null}
         </Theme>
       </TamaguiProvider>
     </GestureHandlerRootView>

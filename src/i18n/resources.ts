@@ -1,6 +1,28 @@
 export const resources = {
   he: {
     translation: {
+      assistant: {
+        button: 'עוזר AI',
+        openLabel: 'פתח עוזר AI',
+        closeLabel: 'סגור עוזר AI',
+        title: 'עוזר תפעולי AI',
+        newChat: 'שיחה חדשה',
+        missingApiKey:
+          'מפתח Gemini API לא מוגדר בסביבת שולחן העבודה (GEMINI_API_KEY או GOOGLE_GENERATIVE_AI_API_KEY).',
+        desktopOnly: 'העוזר זמין בגרסת שולחן העבודה (Electron) בלבד.',
+        emptyTitle: 'איך אפשר לעזור היום?',
+        emptySubtitle:
+          'אפשר לשאול על נסיעות, נהגים, רכבים, לקוחות, תשלומים ודוחות, או לבקש לבצע פעולות.',
+        executingTool: 'מבצע פעולה במערכת...',
+        thinking: 'חושב...',
+        confirmationTitle: 'נדרש אישור לביצוע פעולה',
+        cancel: 'ביטול',
+        approve: 'אישור',
+        placeholder: 'הקלד בקשה...',
+        stop: 'עצור',
+        sendError: 'שגיאה בשליחת ההודעה',
+        streamError: 'אירעה שגיאה בתקשורת עם העוזר.',
+      },
       appName: 'ניהול נסיעות',
       navigation: {
         openMenu: 'פתיחת תפריט',
@@ -807,6 +829,28 @@ export const resources = {
   en: {
     translation: {
       appName: 'Dispatch Operations',
+      assistant: {
+        button: 'AI Assistant',
+        openLabel: 'Open AI Assistant',
+        closeLabel: 'Close AI Assistant',
+        title: 'AI Operations Assistant',
+        newChat: 'New Chat',
+        missingApiKey:
+          'Gemini API key is not configured in the desktop environment (GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY).',
+        desktopOnly: 'The assistant is available in the desktop (Electron) app only.',
+        emptyTitle: 'How can I help today?',
+        emptySubtitle:
+          'Ask about trips, drivers, vehicles, customers, payments, and reports, or request actions.',
+        executingTool: 'Executing action...',
+        thinking: 'Thinking...',
+        confirmationTitle: 'Action confirmation required',
+        cancel: 'Cancel',
+        approve: 'Approve',
+        placeholder: 'Type a request...',
+        stop: 'Stop',
+        sendError: 'Failed to send message',
+        streamError: 'An error occurred while communicating with the assistant.',
+      },
       navigation: {
         openMenu: 'Open menu',
         calendarTitle: 'Operations calendar',

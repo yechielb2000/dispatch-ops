@@ -20,6 +20,15 @@ export function applyLanguageDirection(language: AppLanguage) {
   if (I18nManager.isRTL !== isRtl) I18nManager.forceRTL(isRtl);
 }
 
+if (!i18n.isInitialized) {
+  void i18n.use(initReactI18next).init({
+    resources,
+    lng: 'he',
+    fallbackLng: 'he',
+    interpolation: { escapeValue: false },
+  });
+}
+
 export async function initializeI18n() {
   const savedLanguage = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
   const deviceLanguage = Localization.getLocales()[0]?.languageCode;
@@ -30,12 +39,16 @@ export async function initializeI18n() {
         ? 'en'
         : 'he';
 
-  await i18n.use(initReactI18next).init({
-    resources,
-    lng: language,
-    fallbackLng: 'he',
-    interpolation: { escapeValue: false },
-  });
+  if (!i18n.isInitialized) {
+    await i18n.use(initReactI18next).init({
+      resources,
+      lng: language,
+      fallbackLng: 'he',
+      interpolation: { escapeValue: false },
+    });
+  } else if (i18n.language !== language) {
+    await i18n.changeLanguage(language);
+  }
   applyLanguageDirection(language);
   i18n.on('languageChanged', (nextLanguage) => {
     const normalized: AppLanguage = nextLanguage === 'en' ? 'en' : 'he';

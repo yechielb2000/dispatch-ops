@@ -445,3 +445,42 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
     });
   });
 };
+
+const once = <T>(
+  subscribe: (next: (items: T) => void, fail: (error: Error) => void) => () => void,
+): Promise<T> =>
+  new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribe: (() => void) | undefined;
+    unsubscribe = subscribe(
+      (items) => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        resolve(items);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        unsubscribe?.();
+        reject(error);
+      },
+    );
+  });
+
+export const getVehicles = (): Promise<Vehicle[]> => once(listenVehicles);
+
+export const getVehicleById = async (id: string): Promise<Vehicle | null> => {
+  const vehicles = await getVehicles();
+  return vehicles.find((vehicle) => vehicle.id === id) ?? null;
+};
+
+export const getDrivers = (): Promise<Driver[]> => once(listenDrivers);
+
+export const getDriverById = async (id: string): Promise<Driver | null> => {
+  const drivers = await getDrivers();
+  return drivers.find((driver) => driver.id === id) ?? null;
+};
+
+export const getVehicleAssignments = (): Promise<VehicleAssignment[]> =>
+  once(listenVehicleAssignments);

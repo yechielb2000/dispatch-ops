@@ -64,6 +64,41 @@ ipcMain.handle('desktop:open-logs', async () => {
   return logPath;
 });
 
+let aiRuntimePromise = null;
+const getAiRuntime = () => {
+  if (!aiRuntimePromise) {
+    aiRuntimePromise = import('./aiRuntime.mjs');
+  }
+  return aiRuntimePromise;
+};
+
+ipcMain.handle('ai:status', async () => {
+  const runtime = await getAiRuntime();
+  return runtime.isAIAvailable();
+});
+
+ipcMain.handle('ai:start-chat', async (event, payload) => {
+  const runtime = await getAiRuntime();
+  return runtime.startChatSession({
+    ...payload,
+    emit: (streamEvent) => {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('ai:stream-event', streamEvent);
+      }
+    },
+  });
+});
+
+ipcMain.handle('ai:abort-chat', async (_event, requestId) => {
+  const runtime = await getAiRuntime();
+  runtime.abortChatSession(requestId);
+});
+
+ipcMain.handle('ai:tool-result', async (_event, payload) => {
+  const runtime = await getAiRuntime();
+  runtime.submitToolResult(payload);
+});
+
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
 autoUpdater.allowPrerelease = false;
