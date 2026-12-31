@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
-import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Input } from '../src/ui/Input';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
@@ -33,27 +33,28 @@ import { filterVehicles } from '../src/features/fleet/vehicleSearch';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 
 type FleetTab = 'vehicles' | 'drivers' | 'assignments';
 type RecordForm = 'vehicles' | 'drivers';
 type VehicleCondition = 'EXCELLENT' | 'GOOD' | 'FAIR' | 'POOR';
 const vehicleConditionOptions: Array<{ value: VehicleCondition; label: string }> = [
-  { value: 'EXCELLENT', label: 'מצוין' },
-  { value: 'GOOD', label: 'טוב' },
-  { value: 'FAIR', label: 'סביר' },
-  { value: 'POOR', label: 'דורש טיפול' },
+  { value: 'EXCELLENT', label: 'fleetUi.conditions.EXCELLENT' },
+  { value: 'GOOD', label: 'fleetUi.conditions.GOOD' },
+  { value: 'FAIR', label: 'fleetUi.conditions.FAIR' },
+  { value: 'POOR', label: 'fleetUi.conditions.POOR' },
 ];
 
 const vehicleStatusOptions: Array<{ value: VehicleStatus; label: string }> = [
-  { value: 'AVAILABLE', label: 'זמין' },
-  { value: 'IN_USE', label: 'בשימוש' },
-  { value: 'MAINTENANCE', label: 'בטיפול' },
-  { value: 'OUT_OF_SERVICE', label: 'מושבת' },
+  { value: 'AVAILABLE', label: 'fleetUi.vehicleStatuses.AVAILABLE' },
+  { value: 'IN_USE', label: 'fleetUi.vehicleStatuses.IN_USE' },
+  { value: 'MAINTENANCE', label: 'fleetUi.vehicleStatuses.MAINTENANCE' },
+  { value: 'OUT_OF_SERVICE', label: 'fleetUi.vehicleStatuses.OUT_OF_SERVICE' },
 ];
 
 const driverStatusOptions: Array<{ value: DriverStatus; label: string }> = [
-  { value: 'ACTIVE', label: 'פעיל' },
-  { value: 'INACTIVE', label: 'לא פעיל' },
+  { value: 'ACTIVE', label: 'fleetUi.driverStatuses.ACTIVE' },
+  { value: 'INACTIVE', label: 'fleetUi.driverStatuses.INACTIVE' },
 ];
 
 const vehicleStatusLabel = (status: VehicleStatus) =>
@@ -67,7 +68,7 @@ const validIsoDate = (value: string) => {
 };
 const optionalIsoDate = z
   .string()
-  .refine((value) => !value || validIsoDate(value), 'יש להזין תאריך בפורמט YYYY-MM-DD');
+  .refine((value) => !value || validIsoDate(value), 'fleetUi.validation.isoDate');
 const optionalInteger = (min: number, max = Number.MAX_SAFE_INTEGER) =>
   z
     .string()
@@ -78,11 +79,11 @@ const optionalInteger = (min: number, max = Number.MAX_SAFE_INTEGER) =>
           Number.isSafeInteger(Number(value)) &&
           Number(value) >= min &&
           Number(value) <= max),
-      'יש להזין מספר שלם תקין',
+      'fleetUi.validation.integer',
     );
 const vehicleSchema = z.object({
-  vehicleName: z.string().trim().min(1, 'יש להזין שם רכב'),
-  registrationNumber: z.string().trim().min(1, 'יש להזין מספר רישוי'),
+  vehicleName: z.string().trim().min(1, 'fleetUi.validation.vehicleName'),
+  registrationNumber: z.string().trim().min(1, 'fleetUi.validation.registrationNumber'),
   manufacturer: z.string(),
   model: z.string(),
   year: optionalInteger(1900, 2200),
@@ -114,9 +115,9 @@ const defaultVehicleForm: VehicleFormValues = {
   vehicleNotes: '',
 };
 const driverSchema = z.object({
-  driverName: z.string().trim().min(1, 'יש להזין שם נהג'),
+  driverName: z.string().trim().min(1, 'fleetUi.validation.driverName'),
   driverPhone: z.string(),
-  driverEmail: z.string().trim().email('יש להזין כתובת אימייל תקינה').or(z.literal('')),
+  driverEmail: z.string().trim().email('fleetUi.validation.driverEmail').or(z.literal('')),
   licenseNumber: z.string(),
   licenseExpiryDate: optionalIsoDate,
   driverNotes: z.string(),
@@ -134,8 +135,8 @@ const defaultDriverForm: DriverFormValues = {
 };
 const handoverSchema = z
   .object({
-    selectedVehicleId: z.string().min(1, 'יש לבחור רכב'),
-    selectedDriverId: z.string().min(1, 'יש לבחור נהג'),
+    selectedVehicleId: z.string().min(1, 'fleetUi.validation.selectVehicle'),
+    selectedDriverId: z.string().min(1, 'fleetUi.validation.selectDriver'),
     startDate: z.string(),
     startTime: z.string(),
     startMileage: optionalInteger(0),
@@ -143,7 +144,7 @@ const handoverSchema = z
   })
   .refine((values) => Boolean(parseJerusalemDateTime(values.startDate, values.startTime)), {
     path: ['startDate'],
-    message: 'יש להזין תאריך ושעה תקינים לפי שעון ישראל',
+    message: 'fleetUi.validation.jerusalemDateTime',
   });
 type HandoverFormValues = z.infer<typeof handoverSchema>;
 const defaultHandoverForm: HandoverFormValues = {
@@ -160,11 +161,11 @@ const returnSchema = z
     endTime: z.string(),
     endMileage: optionalInteger(0),
     endNotes: z.string(),
-    endCondition: z.string().trim().min(1, 'יש לתעד את מצב הרכב בהחזרה'),
+    endCondition: z.string().trim().min(1, 'fleetUi.validation.endCondition'),
   })
   .refine((values) => Boolean(parseJerusalemDateTime(values.endDate, values.endTime)), {
     path: ['endDate'],
-    message: 'יש להזין תאריך ושעה תקינים לפי שעון ישראל',
+    message: 'fleetUi.validation.jerusalemDateTime',
   });
 type ReturnFormValues = z.infer<typeof returnSchema>;
 const defaultReturnForm: ReturnFormValues = {
@@ -186,31 +187,31 @@ const daysUntil = (isoDate: string) => {
 const assignmentErrorMessage = (cause: unknown, fallback: string) => {
   const message = cause instanceof Error ? cause.message : '';
   const knownErrors: Record<string, string> = {
-    'Vehicle does not exist': 'הרכב שנבחר לא נמצא',
-    'Driver does not exist': 'הנהג שנבחר לא נמצא',
-    'Vehicle is not available': 'הרכב אינו זמין למסירה',
-    'Driver is not active': 'הנהג אינו פעיל',
-    'Vehicle already has an open assignment': 'לרכב כבר קיימת החזקה פתוחה',
-    'Driver already has an open assignment': 'לנהג כבר קיימת החזקה פתוחה',
-    'Assignment does not exist': 'רשומת המסירה לא נמצאה',
-    'Assignment is already closed': 'ההחזקה כבר נסגרה',
-    'Assignment has no valid handover time': 'לרשומת המסירה אין זמן תקין',
-    'Return time must be after handover time': 'מועד ההחזרה חייב להיות מאוחר ממועד המסירה',
-    'End mileage cannot be less than start mileage':
-      'הקילומטראז׳ הסופי לא יכול להיות נמוך מההתחלתי',
-    'Assigned vehicle does not exist': 'הרכב המשויך לא נמצא',
-    'Assigned driver does not exist': 'הנהג המשויך לא נמצא',
-    'Driver has a different open assignment': 'לנהג משויכת מסירה פתוחה אחרת',
-    'Vehicle has a different open assignment': 'לרכב משויכת מסירה פתוחה אחרת',
-    'Vehicle can only be marked in use through handover':
-      'ניתן לסמן רכב כ״בשימוש״ רק באמצעות מסירה לנהג',
-    'Vehicle has an open assignment': 'יש לרשום את החזרת הרכב לפני שינוי מצבו',
-    'Driver has an open assignment': 'יש להשלים את החזרת הרכב לפני השבתת הנהג',
+    'Vehicle does not exist': 'fleetUi.errors.vehicleNotFound',
+    'Driver does not exist': 'fleetUi.errors.driverNotFound',
+    'Vehicle is not available': 'fleetUi.errors.vehicleNotAvailable',
+    'Driver is not active': 'fleetUi.errors.driverNotActive',
+    'Vehicle already has an open assignment': 'fleetUi.errors.vehicleOpenAssignment',
+    'Driver already has an open assignment': 'fleetUi.errors.driverOpenAssignment',
+    'Assignment does not exist': 'fleetUi.errors.assignmentNotFound',
+    'Assignment is already closed': 'fleetUi.errors.assignmentClosed',
+    'Assignment has no valid handover time': 'fleetUi.errors.assignmentNoHandoverTime',
+    'Return time must be after handover time': 'fleetUi.errors.returnAfterHandover',
+    'End mileage cannot be less than start mileage': 'fleetUi.errors.endMileageLower',
+    'Assigned vehicle does not exist': 'fleetUi.errors.assignedVehicleNotFound',
+    'Assigned driver does not exist': 'fleetUi.errors.assignedDriverNotFound',
+    'Driver has a different open assignment': 'fleetUi.errors.driverOtherOpen',
+    'Vehicle has a different open assignment': 'fleetUi.errors.vehicleOtherOpen',
+    'Vehicle can only be marked in use through handover': 'fleetUi.errors.inUseRequiresHandover',
+    'Vehicle has an open assignment': 'fleetUi.errors.vehicleHasOpenReturnFirst',
+    'Driver has an open assignment': 'fleetUi.errors.driverHasOpenReturnFirst',
   };
   return knownErrors[message] ?? fallback;
 };
 
 export default function FleetScreen() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
   const router = useRouter();
   const { user, loading } = useSession();
   const [tab, setTab] = useState<FleetTab>('vehicles');
@@ -366,21 +367,23 @@ export default function FleetScreen() {
   const expiryAlerts = useMemo(() => {
     const alerts: string[] = [];
     for (const vehicle of vehicles) {
-      if (vehicle.status === 'MAINTENANCE') alerts.push(`${vehicle.name}: הרכב בטיפול`);
-      if (vehicle.status === 'OUT_OF_SERVICE') alerts.push(`${vehicle.name}: הרכב מושבת`);
+      if (vehicle.status === 'MAINTENANCE')
+        alerts.push(t('fleetUi.alerts.maintenance', { name: vehicle.name }));
+      if (vehicle.status === 'OUT_OF_SERVICE')
+        alerts.push(t('fleetUi.alerts.outOfService', { name: vehicle.name }));
       for (const [label, date] of [
-        ['טסט', vehicle.testExpiryDate],
-        ['ביטוח', vehicle.insuranceExpiryDate],
+        [t('fleetUi.alerts.test'), vehicle.testExpiryDate],
+        [t('fleetUi.alerts.insurance'), vehicle.insuranceExpiryDate],
       ] as const) {
         if (!date || !validIsoDate(date)) continue;
         const remainingDays = daysUntil(date);
         if (remainingDays > 30) continue;
         const dueText =
           remainingDays < 0
-            ? `פג לפני ${Math.abs(remainingDays)} ימים`
+            ? t('fleetUi.alerts.expiredDaysAgo', { days: Math.abs(remainingDays) })
             : remainingDays === 0
-              ? 'פג היום'
-              : `יפוג בעוד ${remainingDays} ימים`;
+              ? t('fleetUi.alerts.expiresToday')
+              : t('fleetUi.alerts.expiresInDays', { days: remainingDays });
         alerts.push(`${vehicle.name}: ${label} ${dueText} (${date})`);
       }
     }
@@ -506,9 +509,9 @@ export default function FleetScreen() {
         startNotes: values.startNotes,
       });
       setHandoverOpen(false);
-      setNotice('מסירת הרכב נשמרה');
+      setNotice(t('fleetUi.notices.handoverSaved'));
     } catch (cause) {
-      setError(assignmentErrorMessage(cause, 'שמירת המסירה נכשלה'));
+      setError(assignmentErrorMessage(cause, t('fleetUi.errors.handoverFailed')));
     } finally {
       setSaving(false);
     }
@@ -522,19 +525,19 @@ export default function FleetScreen() {
   };
   const saveHandover = () =>
     handleHandoverSubmit(persistHandover, (validationErrors) =>
-      showFormValidationError(validationErrors, 'יש לבדוק את פרטי המסירה'),
+      showFormValidationError(validationErrors, t('fleetUi.errors.checkHandoverDetails')),
     )();
 
   const persistReturn = async (values: ReturnFormValues) => {
     if (!returningAssignment) return;
     const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
     if (!endAt) {
-      setError('יש להזין תאריך ושעה תקינים לפי שעון ישראל');
+      setError(t('fleetUi.validation.jerusalemDateTime'));
       return;
     }
     const mileage = values.endMileage ? Number(values.endMileage) : undefined;
     if (endAt.getTime() <= returningAssignment.startAt.getTime()) {
-      setError('מועד ההחזרה חייב להיות מאוחר ממועד המסירה');
+      setError(t('fleetUi.errors.returnAfterHandover'));
       return;
     }
     if (
@@ -542,7 +545,7 @@ export default function FleetScreen() {
       mileage !== undefined &&
       mileage < returningAssignment.startMileage
     ) {
-      setError('הקילומטראז׳ הסופי לא יכול להיות נמוך מהקילומטראז׳ בתחילת ההחזקה');
+      setError(t('fleetUi.errors.endMileageLowerStart'));
       return;
     }
 
@@ -556,9 +559,9 @@ export default function FleetScreen() {
         endCondition: values.endCondition,
       });
       setReturningAssignment(null);
-      setNotice('החזרת הרכב נשמרה');
+      setNotice(t('fleetUi.notices.returnSaved'));
     } catch (cause) {
-      setError(assignmentErrorMessage(cause, 'שמירת ההחזרה נכשלה'));
+      setError(assignmentErrorMessage(cause, t('fleetUi.errors.returnFailed')));
     } finally {
       setSaving(false);
     }
@@ -566,18 +569,18 @@ export default function FleetScreen() {
 
   const saveReturn = () =>
     handleReturnSubmit(persistReturn, (validationErrors) =>
-      showFormValidationError(validationErrors, 'יש לבדוק את פרטי ההחזרה'),
+      showFormValidationError(validationErrors, t('fleetUi.errors.checkReturnDetails')),
     )();
 
   const persistVehicle = async (values: VehicleFormValues) => {
     setError('');
     const currentVehicle = vehicles.find((vehicle) => vehicle.id === editingId);
     if (values.vehicleStatus === 'IN_USE' && !currentVehicle?.currentDriverId) {
-      setError('יש לשנות את מצב הרכב ל״בשימוש״ דרך תהליך מסירת רכב');
+      setError(t('fleetUi.errors.inUseViaHandover'));
       return;
     }
     if (currentVehicle?.currentDriverId && values.vehicleStatus !== 'IN_USE') {
-      setError('יש לרשום את החזרת הרכב לפני שינוי מצבו');
+      setError(t('fleetUi.errors.vehicleHasOpenReturnFirst'));
       return;
     }
     const input: VehicleInput = {
@@ -600,11 +603,13 @@ export default function FleetScreen() {
     try {
       if (editingId) await updateVehicle(editingId, input);
       else await createVehicle(input);
-      setNotice(editingId ? 'פרטי הרכב עודכנו' : 'הרכב נוסף לצי');
+      setNotice(
+        editingId ? t('fleetUi.notices.vehicleUpdated') : t('fleetUi.notices.vehicleAdded'),
+      );
       setFormKind(null);
       resetForm();
     } catch (cause) {
-      setError(assignmentErrorMessage(cause, 'שמירת הרכב נכשלה'));
+      setError(assignmentErrorMessage(cause, t('fleetUi.errors.vehicleSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -616,7 +621,7 @@ export default function FleetScreen() {
       values.driverStatus === 'INACTIVE' &&
       drivers.some((driver) => driver.id === editingId && driver.currentAssignmentId)
     ) {
-      setError('יש להשלים את החזרת הרכב לפני השבתת הנהג');
+      setError(t('fleetUi.errors.driverHasOpenReturnFirst'));
       return;
     }
     const input: DriverInput = {
@@ -632,11 +637,11 @@ export default function FleetScreen() {
     try {
       if (editingId) await updateDriver(editingId, input);
       else await createDriver(input);
-      setNotice(editingId ? 'פרטי הנהג עודכנו' : 'הנהג נוסף');
+      setNotice(editingId ? t('fleetUi.notices.driverUpdated') : t('fleetUi.notices.driverAdded'));
       setFormKind(null);
       resetForm();
     } catch (cause) {
-      setError(assignmentErrorMessage(cause, 'שמירת הנהג נכשלה'));
+      setError(assignmentErrorMessage(cause, t('fleetUi.errors.driverSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -644,17 +649,17 @@ export default function FleetScreen() {
   const saveRecord = () =>
     formKind === 'vehicles'
       ? handleVehicleSubmit(persistVehicle, (validationErrors) =>
-          showFormValidationError(validationErrors, 'יש לבדוק את פרטי הרכב'),
+          showFormValidationError(validationErrors, t('fleetUi.errors.checkVehicleDetails')),
         )()
       : handleDriverSubmit(persistDriver, (validationErrors) =>
-          showFormValidationError(validationErrors, 'יש לבדוק את פרטי הנהג'),
+          showFormValidationError(validationErrors, t('fleetUi.errors.checkDriverDetails')),
         )();
 
   if (!firebaseConfigured || loading || !user) {
     return (
       <YStack flex={1} alignItems="center" justifyContent="center">
         <Paragraph>
-          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+          {!firebaseConfigured ? t('tripUi.firebaseMissing') : t('tripUi.loading')}
         </Paragraph>
       </YStack>
     );
@@ -662,7 +667,7 @@ export default function FleetScreen() {
 
   return (
     <YStack flex={1} backgroundColor="$gray1">
-      <PageHeader title="צי רכב ונהגים" description="ניהול כלי רכב, נהגים ומסירות" />
+      <PageHeader title={t('fleetUi.pageTitle')} description={t('fleetUi.pageDescription')} />
       <ScrollView
         contentContainerStyle={{ padding: 20, alignItems: 'center' }}
         keyboardShouldPersistTaps="handled"
@@ -670,21 +675,21 @@ export default function FleetScreen() {
         <YStack width="100%" maxWidth={920} gap="$4">
           <XStack gap="$2">
             <Button theme={tab === 'vehicles' ? 'blue' : 'alt1'} onPress={() => setTab('vehicles')}>
-              רכבים ({vehicles.length})
+              {t('fleetUi.tabs.vehiclesCount', { count: vehicles.length })}
             </Button>
             <Button theme={tab === 'drivers' ? 'blue' : 'alt1'} onPress={() => setTab('drivers')}>
-              נהגים ({drivers.length})
+              {t('fleetUi.tabs.driversCount', { count: drivers.length })}
             </Button>
             <Button
               theme={tab === 'assignments' ? 'blue' : 'alt1'}
               onPress={() => setTab('assignments')}
             >
-              מסירות והחזרות
+              {t('fleetUi.tabs.assignments')}
             </Button>
           </XStack>
           {expiryAlerts.length > 0 ? (
             <Card elevate padding="$4" gap="$2" borderWidth={1} borderColor="$gray4">
-              <H2>התראות צי</H2>
+              <H2>{t('fleetUi.alerts.title')}</H2>
               {expiryAlerts.map((alert) => (
                 <Paragraph key={alert} color="$red10">
                   {alert}
@@ -695,15 +700,21 @@ export default function FleetScreen() {
           <Card elevate padding="$4" gap="$3" borderWidth={1} borderColor="$gray4">
             <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
               <H2>
-                {tab === 'vehicles' ? 'רכבים' : tab === 'drivers' ? 'נהגים' : 'מסירות והחזרות'}
+                {tab === 'vehicles'
+                  ? t('fleetUi.tabs.vehicles')
+                  : tab === 'drivers'
+                    ? t('fleetUi.tabs.drivers')
+                    : t('fleetUi.tabs.assignments')}
               </H2>
               {tab === 'assignments' ? (
                 <Button theme="blue" onPress={openNewHandover}>
-                  ＋ מסירת רכב
+                  {t('fleetUi.actions.handover')}
                 </Button>
               ) : (
                 <Button theme="blue" onPress={tab === 'vehicles' ? openNewVehicle : openNewDriver}>
-                  {tab === 'vehicles' ? '＋ רכב חדש' : '＋ נהג חדש'}
+                  {tab === 'vehicles'
+                    ? t('fleetUi.actions.newVehicle')
+                    : t('fleetUi.actions.newDriver')}
                 </Button>
               )}
             </XStack>
@@ -711,21 +722,21 @@ export default function FleetScreen() {
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {tab === 'vehicles' ? (
               <>
-                <RtlInput
+                <Input
                   value={vehicleSearch}
                   onChangeText={setVehicleSearch}
-                  placeholder="חיפוש לפי שם רכב או מספר רישוי"
-                  accessibilityLabel="חיפוש רכבים לפי שם או מספר רישוי"
+                  placeholder={t('fleetUi.filters.searchPlaceholder')}
+                  accessibilityLabel={t('fleetUi.filters.searchLabel')}
                 />
                 <YStack gap="$2">
-                  <Paragraph color="$gray10">סינון לפי מצב רכב</Paragraph>
+                  <Paragraph color="$gray10">{t('fleetUi.filters.statusFilterLabel')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     <Button
                       size="$2"
                       theme={vehicleStatusFilters.length === 0 ? 'blue' : 'alt1'}
                       onPress={() => setVehicleStatusFilters([])}
                     >
-                      כל המצבים
+                      {t('fleetUi.filters.allStatuses')}
                     </Button>
                     {vehicleStatusOptions.map((option) => {
                       const selected = vehicleStatusFilters.includes(option.value);
@@ -739,12 +750,12 @@ export default function FleetScreen() {
                           onPress={() => toggleVehicleStatusFilter(option.value)}
                         >
                           {selected ? '✓ ' : ''}
-                          {option.label}
+                          {t(option.label)}
                         </Button>
                       );
                     })}
                   </XStack>
-                  <Paragraph>מצב הרכב</Paragraph>
+                  <Paragraph>{t('fleetUi.vehicles.conditionTitle')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {vehicleConditionOptions.map((option) => (
                       <Button
@@ -753,20 +764,20 @@ export default function FleetScreen() {
                         theme={vehicleCondition === option.value ? 'blue' : 'alt1'}
                         onPress={() => setVehicleCondition(option.value)}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </Button>
                     ))}
                   </XStack>
-                  <RtlInput
+                  <Input
                     value={vehicleConditionDescription}
                     onChangeText={setVehicleConditionDescription}
-                    placeholder="תיאור מצב הרכב (לא חובה)"
+                    placeholder={t('fleetUi.vehicles.conditionNotesPlaceholder')}
                   />
                 </YStack>
                 {vehicles.length === 0 ? (
-                  <Paragraph color="$gray10">אין רכבים בצי</Paragraph>
+                  <Paragraph color="$gray10">{t('fleetUi.vehicles.empty')}</Paragraph>
                 ) : filteredVehicles.length === 0 ? (
-                  <Paragraph color="$gray10">לא נמצאו רכבים התואמים לחיפוש ולסינון</Paragraph>
+                  <Paragraph color="$gray10">{t('fleetUi.vehicles.noMatch')}</Paragraph>
                 ) : (
                   filteredVehicles.map((vehicle) => {
                     const currentDriver = drivers.find(
@@ -810,7 +821,7 @@ export default function FleetScreen() {
                               {vehicleStatusLabel(vehicle.status)}
                             </Paragraph>
                             <Button size="$2" onPress={() => openVehicle(vehicle)}>
-                              עריכה
+                              {t('fleetUi.actions.edit')}
                             </Button>
                           </XStack>
                         </XStack>
@@ -825,7 +836,7 @@ export default function FleetScreen() {
                             <Paragraph color="$gray10" fontSize="$3" textAlign="right">
                               {[vehicle.manufacturer, vehicle.model, vehicle.year]
                                 .filter(Boolean)
-                                .join(' ') || 'פרטי דגם לא הוזנו'}
+                                .join(' ') || t('fleetUi.vehicles.noModelDetails')}
                             </Paragraph>
                             <Paragraph
                               backgroundColor="$gray1"
@@ -854,7 +865,7 @@ export default function FleetScreen() {
                                 gap="$1"
                               >
                                 <Paragraph color="$gray10" fontSize="$2">
-                                  מקומות ישיבה
+                                  {t('fleetUi.vehicles.seats')}
                                 </Paragraph>
                                 <Paragraph fontWeight="600">{vehicle.seatCount}</Paragraph>
                               </YStack>
@@ -869,10 +880,10 @@ export default function FleetScreen() {
                               gap="$1"
                             >
                               <Paragraph color="$gray10" fontSize="$2">
-                                נהג נוכחי
+                                {t('fleetUi.vehicles.currentDriver')}
                               </Paragraph>
                               <Paragraph fontWeight="600">
-                                {currentDriver?.fullName ?? 'לא משויך'}
+                                {currentDriver?.fullName ?? t('fleetUi.vehicles.unassigned')}
                               </Paragraph>
                             </YStack>
                           </XStack>
@@ -888,7 +899,7 @@ export default function FleetScreen() {
                             {vehicle.testExpiryDate ? (
                               <XStack flex={1} minWidth={120} alignItems="center" gap="$2">
                                 <Paragraph color="$gray10" fontSize="$2">
-                                  טסט עד
+                                  {t('fleetUi.vehicles.testUntil')}
                                 </Paragraph>
                                 <Paragraph fontWeight="600" selectable>
                                   {vehicle.testExpiryDate}
@@ -898,7 +909,7 @@ export default function FleetScreen() {
                             {vehicle.insuranceExpiryDate ? (
                               <XStack flex={1} minWidth={120} alignItems="center" gap="$2">
                                 <Paragraph color="$gray10" fontSize="$2">
-                                  ביטוח עד
+                                  {t('fleetUi.vehicles.insuranceUntil')}
                                 </Paragraph>
                                 <Paragraph fontWeight="600" selectable>
                                   {vehicle.insuranceExpiryDate}
@@ -914,7 +925,7 @@ export default function FleetScreen() {
               </>
             ) : tab === 'drivers' ? (
               drivers.length === 0 ? (
-                <Paragraph color="$gray10">אין נהגים במערכת</Paragraph>
+                <Paragraph color="$gray10">{t('fleetUi.drivers.empty')}</Paragraph>
               ) : (
                 drivers.map((driver) => (
                   <XStack
@@ -929,7 +940,8 @@ export default function FleetScreen() {
                     <YStack flex={1}>
                       <Paragraph fontWeight="700">{driver.fullName}</Paragraph>
                       <Paragraph color="$gray10">
-                        {[driver.phone, driver.email].filter(Boolean).join(' · ') || 'אין פרטי קשר'}
+                        {[driver.phone, driver.email].filter(Boolean).join(' · ') ||
+                          t('fleetUi.drivers.noContact')}
                       </Paragraph>
                       <Paragraph color="$gray10">
                         {
@@ -938,22 +950,24 @@ export default function FleetScreen() {
                         }
                       </Paragraph>
                       {driver.licenseNumber ? (
-                        <Paragraph color="$gray10">רישיון: {driver.licenseNumber}</Paragraph>
+                        <Paragraph color="$gray10">
+                          {t('fleetUi.drivers.licenseNumber', { license: driver.licenseNumber })}
+                        </Paragraph>
                       ) : null}
                       {driver.licenseExpiryDate ? (
                         <Paragraph color="$gray10">
-                          תוקף רישיון: {driver.licenseExpiryDate}
+                          {t('fleetUi.drivers.licenseExpiry', { date: driver.licenseExpiryDate })}
                         </Paragraph>
                       ) : null}
                     </YStack>
                     <Button size="$2" onPress={() => openDriver(driver)}>
-                      עריכה
+                      {t('fleetUi.actions.edit')}
                     </Button>
                   </XStack>
                 ))
               )
             ) : assignments.length === 0 ? (
-              <Paragraph color="$gray10">אין מסירות והחזרות להצגה</Paragraph>
+              <Paragraph color="$gray10">{t('fleetUi.assignments.empty')}</Paragraph>
             ) : (
               assignments.map((assignment) => {
                 const vehicle = vehicles.find((item) => item.id === assignment.vehicleId);
@@ -969,18 +983,22 @@ export default function FleetScreen() {
                     <XStack justifyContent="space-between" alignItems="center" gap="$2">
                       <YStack flex={1}>
                         <Paragraph fontWeight="700">
-                          {vehicle?.name ?? 'רכב לא ידוע'} · {driver?.fullName ?? 'נהג לא ידוע'}
+                          {vehicle?.name ?? t('fleetUi.assignments.unknownVehicle')} ·{' '}
+                          {driver?.fullName ?? t('fleetUi.assignments.unknownDriver')}
                         </Paragraph>
                         <Paragraph color="$gray10">
-                          {assignment.status === 'OPEN' ? 'החזקה פתוחה' : 'הוחזר'} · מסירה{' '}
-                          {assignment.startAt.toLocaleString('he-IL', {
+                          {assignment.status === 'OPEN'
+                            ? t('fleetUi.assignments.open')
+                            : t('fleetUi.assignments.returned')}{' '}
+                          · {t('fleetUi.assignments.handoverLabel')}
+                          {assignment.startAt.toLocaleString(locale, {
                             timeZone: 'Asia/Jerusalem',
                           })}
                         </Paragraph>
                         {assignment.endAt ? (
                           <Paragraph color="$gray10">
-                            החזרה{' '}
-                            {assignment.endAt.toLocaleString('he-IL', {
+                            {t('fleetUi.assignments.returnLabel')}
+                            {assignment.endAt.toLocaleString(locale, {
                               timeZone: 'Asia/Jerusalem',
                             })}
                           </Paragraph>
@@ -988,24 +1006,34 @@ export default function FleetScreen() {
                       </YStack>
                       {assignment.status === 'OPEN' ? (
                         <Button size="$2" onPress={() => openReturn(assignment)}>
-                          רישום החזרה
+                          {t('fleetUi.actions.recordReturn')}
                         </Button>
                       ) : null}
                     </XStack>
                     <Paragraph color="$gray10">
-                      ק״מ במסירה: {assignment.startMileage ?? '—'}
+                      {t('fleetUi.assignments.startMileage', {
+                        mileage: assignment.startMileage ?? '—',
+                      })}
                       {assignment.endMileage !== undefined
-                        ? ` · ק״מ בהחזרה: ${assignment.endMileage}`
+                        ? t('fleetUi.assignments.endMileage', { mileage: assignment.endMileage })
                         : ''}
                     </Paragraph>
                     {assignment.startNotes ? (
-                      <Paragraph color="$gray10">הערות מסירה: {assignment.startNotes}</Paragraph>
+                      <Paragraph color="$gray10">
+                        {t('fleetUi.assignments.startNotes', { notes: assignment.startNotes })}
+                      </Paragraph>
                     ) : null}
                     {assignment.endCondition ? (
-                      <Paragraph color="$gray10">מצב בהחזרה: {assignment.endCondition}</Paragraph>
+                      <Paragraph color="$gray10">
+                        {t('fleetUi.assignments.endCondition', {
+                          condition: assignment.endCondition,
+                        })}
+                      </Paragraph>
                     ) : null}
                     {assignment.endNotes ? (
-                      <Paragraph color="$gray10">הערות החזרה: {assignment.endNotes}</Paragraph>
+                      <Paragraph color="$gray10">
+                        {t('fleetUi.assignments.endNotes', { notes: assignment.endNotes })}
+                      </Paragraph>
                     ) : null}
                   </YStack>
                 );
@@ -1038,56 +1066,61 @@ export default function FleetScreen() {
                 <H2>
                   {formKind === 'vehicles'
                     ? editingId
-                      ? 'עריכת רכב'
-                      : 'רכב חדש'
+                      ? t('fleetUi.vehicles.editTitle')
+                      : t('fleetUi.vehicles.newTitle')
                     : editingId
-                      ? 'עריכת נהג'
-                      : 'נהג חדש'}
+                      ? t('fleetUi.drivers.editTitle')
+                      : t('fleetUi.drivers.newTitle')}
                 </H2>
                 <Button chromeless onPress={() => setFormKind(null)}>
-                  סגירה
+                  {t('fleetUi.actions.close')}
                 </Button>
               </XStack>
               {formKind === 'vehicles' ? (
                 <>
-                  <RtlInput
+                  <Input
                     value={vehicleName}
                     onChangeText={setVehicleName}
-                    placeholder="שם הרכב"
+                    placeholder={t('fleetUi.vehicles.namePlaceholder')}
                     errorMessage={vehicleErrors.vehicleName?.message}
                   />
-                  <RtlInput
+                  <Input
                     value={registrationNumber}
                     onChangeText={setRegistrationNumber}
-                    placeholder="מספר רישוי"
+                    placeholder={t('fleetUi.vehicles.registrationPlaceholder')}
                     numericOnly
                     errorMessage={vehicleErrors.registrationNumber?.message}
                   />
                   <XStack gap="$2" direction="rtl">
-                    <RtlInput
+                    <Input
                       flex={1}
                       value={manufacturer}
                       onChangeText={setManufacturer}
-                      placeholder="יצרן"
+                      placeholder={t('fleetUi.vehicles.makePlaceholder')}
                     />
-                    <RtlInput flex={1} value={model} onChangeText={setModel} placeholder="דגם" />
-                    <RtlInput
+                    <Input
+                      flex={1}
+                      value={model}
+                      onChangeText={setModel}
+                      placeholder={t('fleetUi.vehicles.modelPlaceholder')}
+                    />
+                    <Input
                       flex={1}
                       value={year}
                       onChangeText={setYear}
-                      placeholder="שנה"
+                      placeholder={t('fleetUi.vehicles.yearPlaceholder')}
                       numericOnly
                       errorMessage={vehicleErrors.year?.message}
                     />
                   </XStack>
-                  <RtlInput
+                  <Input
                     value={seatCount}
                     onChangeText={setSeatCount}
-                    placeholder="מספר מקומות ישיבה"
+                    placeholder={t('fleetUi.vehicles.seatsPlaceholder')}
                     numericOnly
                     errorMessage={vehicleErrors.seatCount?.message}
                   />
-                  <Paragraph>מצב תפעולי</Paragraph>
+                  <Paragraph>{t('fleetUi.vehicles.operationalStatus')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {vehicleStatusOptions.map((option) => (
                       <Button
@@ -1096,14 +1129,14 @@ export default function FleetScreen() {
                         theme={vehicleStatus === option.value ? 'blue' : 'alt1'}
                         onPress={() => setVehicleStatus(option.value)}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </Button>
                     ))}
                   </XStack>
                   <DateRangePicker
                     selectionMode="single"
                     date={testExpiryDate}
-                    label="תאריך טסט"
+                    label={t('fleetUi.vehicles.testDateLabel')}
                     dateError={vehicleErrors.testExpiryDate?.message}
                     onChange={setTestExpiryDate}
                     onClear={() => setTestExpiryDate('')}
@@ -1111,65 +1144,65 @@ export default function FleetScreen() {
                   <DateRangePicker
                     selectionMode="single"
                     date={insuranceExpiryDate}
-                    label="תאריך ביטוח"
+                    label={t('fleetUi.vehicles.insuranceDateLabel')}
                     dateError={vehicleErrors.insuranceExpiryDate?.message}
                     onChange={setInsuranceExpiryDate}
                     onClear={() => setInsuranceExpiryDate('')}
                   />
-                  <RtlInput
+                  <Input
                     value={safetyOfficerName}
                     onChangeText={setSafetyOfficerName}
-                    placeholder="שם קצין בטיחות"
+                    placeholder={t('fleetUi.vehicles.safetyOfficerNamePlaceholder')}
                   />
-                  <RtlInput
+                  <Input
                     value={safetyOfficerPhone}
                     onChangeText={setSafetyOfficerPhone}
-                    placeholder="טלפון קצין בטיחות"
+                    placeholder={t('fleetUi.vehicles.safetyOfficerPhonePlaceholder')}
                     keyboardType="phone-pad"
                   />
-                  <RtlInput
+                  <Input
                     value={vehicleNotes}
                     onChangeText={setVehicleNotes}
-                    placeholder="הערות"
+                    placeholder={t('fleetUi.vehicles.notesPlaceholder')}
                   />
                 </>
               ) : (
                 <>
-                  <RtlInput
+                  <Input
                     value={driverName}
                     onChangeText={setDriverName}
-                    placeholder="שם מלא"
+                    placeholder={t('fleetUi.drivers.fullNamePlaceholder')}
                     errorMessage={driverErrors.driverName?.message}
                   />
-                  <RtlInput
+                  <Input
                     value={driverPhone}
                     onChangeText={setDriverPhone}
-                    placeholder="טלפון"
+                    placeholder={t('fleetUi.drivers.phonePlaceholder')}
                     keyboardType="phone-pad"
                   />
-                  <RtlInput
+                  <Input
                     value={driverEmail}
                     onChangeText={setDriverEmail}
-                    placeholder="אימייל"
+                    placeholder={t('fleetUi.drivers.emailPlaceholder')}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     errorMessage={driverErrors.driverEmail?.message}
                   />
-                  <RtlInput
+                  <Input
                     value={licenseNumber}
                     onChangeText={setLicenseNumber}
-                    placeholder="מספר רישיון"
+                    placeholder={t('fleetUi.drivers.licensePlaceholder')}
                     numericOnly
                   />
                   <DateRangePicker
                     selectionMode="single"
                     date={licenseExpiryDate}
-                    label="תוקף רישיון"
+                    label={t('fleetUi.drivers.licenseExpiryLabel')}
                     dateError={driverErrors.licenseExpiryDate?.message}
                     onChange={setLicenseExpiryDate}
                     onClear={() => setLicenseExpiryDate('')}
                   />
-                  <Paragraph>מצב נהג</Paragraph>
+                  <Paragraph>{t('fleetUi.drivers.statusLabel')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {driverStatusOptions.map((option) => (
                       <Button
@@ -1178,19 +1211,23 @@ export default function FleetScreen() {
                         theme={driverStatus === option.value ? 'blue' : 'alt1'}
                         onPress={() => setDriverStatus(option.value)}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </Button>
                     ))}
                   </XStack>
-                  <RtlInput value={driverNotes} onChangeText={setDriverNotes} placeholder="הערות" />
+                  <Input
+                    value={driverNotes}
+                    onChangeText={setDriverNotes}
+                    placeholder={t('fleetUi.vehicles.notesPlaceholder')}
+                  />
                 </>
               )}
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
                 <Button theme="blue" onPress={saveRecord} disabled={saving}>
-                  {saving ? 'שומר…' : 'שמירה'}
+                  {saving ? t('fleetUi.actions.saving') : t('fleetUi.actions.save')}
                 </Button>
-                <Button onPress={() => setFormKind(null)}>ביטול</Button>
+                <Button onPress={() => setFormKind(null)}>{t('fleetUi.actions.cancel')}</Button>
               </XStack>
             </Card>
           </ScrollView>
@@ -1217,19 +1254,21 @@ export default function FleetScreen() {
           >
             <Card elevate padding="$4" gap="$3" width="100%" direction="rtl">
               <XStack justifyContent="space-between" alignItems="center" direction="rtl">
-                <H2>מסירת רכב לנהג</H2>
+                <H2>{t('fleetUi.assignments.handoverTitle')}</H2>
                 <Button chromeless onPress={() => setHandoverOpen(false)}>
-                  סגירה
+                  {t('fleetUi.actions.close')}
                 </Button>
               </XStack>
-              <Paragraph>רכב זמין</Paragraph>
+              <Paragraph>{t('fleetUi.assignments.availableVehicle')}</Paragraph>
               {handoverErrors.selectedVehicleId?.message ? (
                 <Paragraph color="$red10" accessibilityRole="alert">
                   {handoverErrors.selectedVehicleId.message}
                 </Paragraph>
               ) : null}
               {availableVehicles.length === 0 ? (
-                <Paragraph color="$gray10">אין רכבים זמינים למסירה</Paragraph>
+                <Paragraph color="$gray10">
+                  {t('fleetUi.assignments.noAvailableVehicles')}
+                </Paragraph>
               ) : (
                 availableVehicles.map((vehicle) => (
                   <Button
@@ -1241,14 +1280,14 @@ export default function FleetScreen() {
                   </Button>
                 ))
               )}
-              <Paragraph>נהג פעיל</Paragraph>
+              <Paragraph>{t('fleetUi.assignments.activeDriver')}</Paragraph>
               {handoverErrors.selectedDriverId?.message ? (
                 <Paragraph color="$red10" accessibilityRole="alert">
                   {handoverErrors.selectedDriverId.message}
                 </Paragraph>
               ) : null}
               {availableDrivers.length === 0 ? (
-                <Paragraph color="$gray10">אין נהגים פעילים</Paragraph>
+                <Paragraph color="$gray10">{t('fleetUi.assignments.noActiveDrivers')}</Paragraph>
               ) : (
                 availableDrivers.map((driver) => (
                   <Button
@@ -1261,7 +1300,7 @@ export default function FleetScreen() {
                 ))
               )}
               <DateTimeField
-                label="מועד מסירה"
+                label={t('fleetUi.assignments.handoverTimeLabel')}
                 date={startDate}
                 time={startTime}
                 errorMessage={handoverErrors.startDate?.message}
@@ -1270,23 +1309,25 @@ export default function FleetScreen() {
                   setStartTime(time);
                 }}
               />
-              <RtlInput
+              <Input
                 value={startMileage}
                 onChangeText={setStartMileage}
-                placeholder="קילומטראז׳ במסירה"
+                placeholder={t('fleetUi.assignments.startMileagePlaceholder')}
                 numericOnly
               />
-              <RtlInput
+              <Input
                 value={startNotes}
                 onChangeText={setStartNotes}
-                placeholder="הערות במסירה"
+                placeholder={t('fleetUi.assignments.startNotesPlaceholder')}
               />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
                 <Button theme="blue" onPress={saveHandover} disabled={saving}>
-                  {saving ? 'שומר…' : 'שמירת מסירה'}
+                  {saving ? t('fleetUi.actions.saving') : t('fleetUi.actions.saveHandover')}
                 </Button>
-                <Button onPress={() => setHandoverOpen(false)}>ביטול</Button>
+                <Button onPress={() => setHandoverOpen(false)}>
+                  {t('fleetUi.actions.cancel')}
+                </Button>
               </XStack>
             </Card>
           </ScrollView>
@@ -1313,13 +1354,13 @@ export default function FleetScreen() {
           >
             <Card elevate padding="$4" gap="$3" width="100%">
               <XStack justifyContent="space-between" alignItems="center">
-                <H2>החזרת רכב</H2>
+                <H2>{t('fleetUi.assignments.returnTitle')}</H2>
                 <Button chromeless onPress={() => setReturningAssignment(null)}>
-                  סגירה
+                  {t('fleetUi.actions.close')}
                 </Button>
               </XStack>
               <DateTimeField
-                label="מועד החזרה"
+                label={t('fleetUi.assignments.returnTimeLabel')}
                 date={endDate}
                 time={endTime}
                 errorMessage={returnErrors.endDate?.message}
@@ -1328,25 +1369,31 @@ export default function FleetScreen() {
                   setEndTime(time);
                 }}
               />
-              <RtlInput
+              <Input
                 value={endMileage}
                 onChangeText={setEndMileage}
-                placeholder="קילומטראז׳ בהחזרה"
+                placeholder={t('fleetUi.assignments.endMileagePlaceholder')}
                 numericOnly
               />
-              <RtlInput
+              <Input
                 value={endCondition}
                 onChangeText={setEndCondition}
-                placeholder="מצב הרכב בהחזרה"
+                placeholder={t('fleetUi.assignments.endConditionPlaceholder')}
                 errorMessage={returnErrors.endCondition?.message}
               />
-              <RtlInput value={endNotes} onChangeText={setEndNotes} placeholder="הערות החזרה" />
+              <Input
+                value={endNotes}
+                onChangeText={setEndNotes}
+                placeholder={t('fleetUi.assignments.endNotesPlaceholder')}
+              />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
                 <Button theme="blue" onPress={saveReturn} disabled={saving}>
-                  {saving ? 'שומר…' : 'שמירת החזרה'}
+                  {saving ? t('fleetUi.actions.saving') : t('fleetUi.actions.saveReturn')}
                 </Button>
-                <Button onPress={() => setReturningAssignment(null)}>ביטול</Button>
+                <Button onPress={() => setReturningAssignment(null)}>
+                  {t('fleetUi.actions.cancel')}
+                </Button>
               </XStack>
             </Card>
           </ScrollView>

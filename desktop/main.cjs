@@ -9,6 +9,60 @@ const isDev = !app.isPackaged;
 let localServer;
 let updateCheckInProgress = false;
 let latestUpdate = null;
+const logPath = path.join(app.getPath('userData'), 'logs', 'dispatch-ops.log');
+
+function writeLog(level, event, details = {}) {
+  try {
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    const entry = JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level,
+      event,
+      version: app.getVersion(),
+      platform: process.platform,
+      details,
+    });
+    fs.appendFileSync(logPath, `${entry}\n`, 'utf8');
+    if (fs.statSync(logPath).size > 2 * 1024 * 1024) {
+      const oldPath = `${logPath}.1`;
+      fs.rmSync(oldPath, { force: true });
+      fs.renameSync(logPath, oldPath);
+    }
+  } catch (error) {
+    console.error('Could not write desktop log:', error);
+  }
+}
+
+function errorDetails(error) {
+  return error instanceof Error
+    ? { name: error.name, message: error.message, stack: error.stack }
+    : { message: String(error) };
+}
+
+process.on('uncaughtException', (error) =>
+  writeLog('fatal', 'main.uncaughtException', errorDetails(error)),
+);
+process.on('unhandledRejection', (reason) =>
+  writeLog('error', 'main.unhandledRejection', errorDetails(reason)),
+);
+app.on('render-process-gone', (_event, webContents, details) =>
+  writeLog('fatal', 'renderer.processGone', { reason: details.reason, exitCode: details.exitCode }),
+);
+app.on('child-process-gone', (_event, details) =>
+  writeLog('error', 'child.processGone', {
+    type: details.type,
+    reason: details.reason,
+    exitCode: details.exitCode,
+  }),
+);
+app.on('before-quit', () => writeLog('info', 'app.quit'));
+app.on('will-quit', () => writeLog('info', 'app.willQuit'));
+
+ipcMain.handle('desktop:open-logs', async () => {
+  writeLog('info', 'logs.opened');
+  await shell.openPath(path.dirname(logPath));
+  return logPath;
+});
 
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
@@ -28,6 +82,7 @@ function compareVersions(left, right) {
 
 ipcMain.handle('desktop:version', () => app.getVersion());
 ipcMain.handle('desktop:check-updates', async () => {
+  writeLog('info', 'updater.checkStarted');
   if (isDev || process.platform !== 'win32') return { status: 'unavailable' };
   if (updateCheckInProgress) return { status: 'checking' };
   updateCheckInProgress = true;
@@ -36,11 +91,14 @@ ipcMain.handle('desktop:check-updates', async () => {
     const result = await autoUpdater.checkForUpdates();
     const version = result?.updateInfo?.version;
     if (version && compareVersions(version, app.getVersion()) > 0) {
+      writeLog('info', 'updater.updateAvailable', { version });
       latestUpdate = version;
       return { status: 'available', version };
     }
+    writeLog('info', 'updater.current');
     return { status: 'current' };
   } catch (error) {
+    writeLog('error', 'updater.checkFailed', errorDetails(error));
     return { status: 'error', message: error instanceof Error ? error.message : String(error) };
   } finally {
     updateCheckInProgress = false;
@@ -49,7 +107,9 @@ ipcMain.handle('desktop:check-updates', async () => {
 ipcMain.handle('desktop:install-update', async () => {
   if (isDev || process.platform !== 'win32' || !latestUpdate) return { status: 'unavailable' };
   try {
+    writeLog('info', 'updater.downloadStarted', { version: latestUpdate });
     await autoUpdater.downloadUpdate();
+    writeLog('info', 'updater.downloadCompleted', { version: latestUpdate });
     const choice = await dialog.showMessageBox({
       type: 'question',
       buttons: ['הפעלה מחדש ועדכון', 'מאוחר יותר'],
@@ -58,10 +118,16 @@ ipcMain.handle('desktop:install-update', async () => {
       title: 'העדכון מוכן',
       message: `גרסה ${latestUpdate} מוכנה להתקנה. להפעיל מחדש את האפליקציה עכשיו?`,
     });
-    if (choice.response === 0) autoUpdater.quitAndInstall();
+    if (choice.response === 0) {
+      writeLog('info', 'updater.installAccepted', { version: latestUpdate });
+      autoUpdater.quitAndInstall();
+    } else {
+      writeLog('info', 'updater.installDeferred', { version: latestUpdate });
+    }
     latestUpdate = null;
     return { status: 'downloaded' };
   } catch (error) {
+    writeLog('error', 'updater.installFailed', errorDetails(error));
     return { status: 'error', message: error instanceof Error ? error.message : String(error) };
   }
 });
@@ -82,6 +148,7 @@ const contentTypes = {
 };
 
 async function startLocalServer() {
+  writeLog('info', 'server.starting');
   const root = resolve(__dirname, '..', 'desktop-dist');
   localServer = http.createServer((request, response) => {
     let requestPath;
@@ -108,10 +175,12 @@ async function startLocalServer() {
     localServer.once('error', reject);
     localServer.listen(0, '127.0.0.1', resolveListen);
   });
+  writeLog('info', 'server.started', { port: localServer.address().port });
   return `http://localhost:${localServer.address().port}`;
 }
 
 function createWindow() {
+  writeLog('info', 'window.creating');
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
@@ -148,12 +217,24 @@ function createWindow() {
   });
 
   if (isDev) {
-    void window.loadURL('http://localhost:8081');
+    void window
+      .loadURL('http://localhost:8081')
+      .catch((error) => writeLog('error', 'window.loadFailed', errorDetails(error)));
   } else {
-    void startLocalServer().then((url) => window.loadURL(url));
+    void startLocalServer()
+      .then((url) => window.loadURL(url))
+      .catch((error) => writeLog('fatal', 'app.startFailed', errorDetails(error)));
   }
 
+  window.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    writeLog('error', 'renderer.loadFailed', { errorCode, errorDescription, url: validatedURL });
+  });
+  window.webContents.on('console-message', (_event, details) => {
+    if (details.level >= 2)
+      writeLog('error', 'renderer.console', { level: details.level, message: details.message });
+  });
   window.webContents.on('render-process-gone', (_event, details) => {
+    writeLog('fatal', 'renderer.crashed', { reason: details.reason, exitCode: details.exitCode });
     if (details.reason !== 'clean-exit') {
       void dialog.showMessageBox(window, {
         type: 'error',
@@ -165,6 +246,14 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  writeLog('info', 'app.ready', { packaged: app.isPackaged });
+  autoUpdater.on('error', (error) => writeLog('error', 'updater.error', errorDetails(error)));
+  autoUpdater.on('download-progress', (progress) =>
+    writeLog('info', 'updater.downloadProgress', { percent: Math.round(progress.percent) }),
+  );
+  autoUpdater.on('update-downloaded', (info) =>
+    writeLog('info', 'updater.updateDownloaded', { version: info.version }),
+  );
   autoUpdater.setFeedURL({
     provider: 'github',
     owner: 'yechielb2000',

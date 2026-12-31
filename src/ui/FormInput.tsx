@@ -6,10 +6,10 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 import { YStack } from 'tamagui';
-import { RtlInput } from './RtlInput';
+import { Input } from './Input';
 
 type Props<T extends FieldValues> = Omit<
-  ComponentProps<typeof RtlInput>,
+  ComponentProps<typeof Input>,
   'value' | 'onChangeText' | 'onBlur'
 > & {
   control: Control<T>;
@@ -27,7 +27,7 @@ export function FormInput<T extends FieldValues>({
 
   return (
     <YStack gap="$1">
-      <RtlInput
+      <Input
         {...inputProps}
         errorMessage={fieldState.error?.message}
         value={field.value}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
+import { Input } from '../src/ui/Input';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H2 } from '../src/ui/Headings';
@@ -23,6 +23,7 @@ import {
 import { listenPaymentsBetween } from '../src/features/payments/repository';
 import type { Payment, PaymentMethod } from '../src/features/payments/repository';
 import { DateRangePicker } from '../src/ui/DateRangePicker';
+import { useTranslation } from 'react-i18next';
 
 type Period = 'week' | 'month' | 'quarter' | 'year' | 'custom';
 type LedgerDirection = 'all' | 'RECEIVABLE' | 'PAYABLE';
@@ -45,19 +46,6 @@ type DriverBalance = {
   openTrips: number;
 };
 
-const periodLabels: Record<Period, string> = {
-  week: 'השבוע',
-  month: 'החודש',
-  quarter: 'הרבעון',
-  year: 'השנה',
-  custom: 'תקופה מותאמת',
-};
-const paymentMethodLabels: Record<PaymentMethod, string> = {
-  BANK_TRANSFER: 'העברה בנקאית',
-  CHECK: 'צ׳ק',
-  CASH: 'מזומן',
-  OTHER: 'אחר',
-};
 const israelDateKey = (date: Date) => {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Jerusalem',
@@ -167,6 +155,21 @@ const aggregatePayables = (trips: Trip[], drivers: Driver[]): DriverBalance[] =>
 };
 
 export default function FinanceScreen() {
+  const { t, i18n } = useTranslation();
+  const periodLabels: Record<Period, string> = {
+    week: t('financeUi.periods.week'),
+    month: t('financeUi.periods.month'),
+    quarter: t('financeUi.periods.quarter'),
+    year: t('financeUi.periods.year'),
+    custom: t('financeUi.periods.custom'),
+  };
+  const paymentMethodLabels: Record<PaymentMethod, string> = {
+    BANK_TRANSFER: t('paymentUi.bank'),
+    CHECK: t('paymentUi.check'),
+    CASH: t('paymentUi.cash'),
+    OTHER: t('paymentUi.other'),
+  };
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
   const router = useRouter();
   const { user, loading } = useSession();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -265,7 +268,7 @@ export default function FinanceScreen() {
         if (active) setPaymentTrips((current) => ({ ...current, ...Object.fromEntries(entries) }));
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'טעינת פרטי התשלומים נכשלה');
+        if (active) setError(cause instanceof Error ? cause.message : t('financeUi.loadFailed'));
       });
     return () => {
       active = false;
@@ -382,7 +385,7 @@ export default function FinanceScreen() {
     const start = parseJerusalemDateTime(customStart, '00:00');
     const end = parseJerusalemDateTime(customEnd, '00:00');
     if (!start || !end || end < start) {
-      setError('יש לבחור טווח תאריכים תקין');
+      setError(t('financeUi.invalidRange'));
       return;
     }
     setError('');
@@ -405,7 +408,7 @@ export default function FinanceScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={1040} gap="$4">
           <Card elevate padding="$4" gap="$3">
-            <H2>בחירת תקופה</H2>
+            <H2>{t('financeUi.choosePeriod')}</H2>
             <XStack flexWrap="wrap" gap="$2">
               {(['week', 'month', 'quarter', 'year', 'custom'] as Period[]).map((value) => (
                 <Button
@@ -432,24 +435,21 @@ export default function FinanceScreen() {
                   }}
                 />
                 <Button theme="blue" onPress={applyCustomRange}>
-                  הצגת התקופה
+                  {t('financeUi.showPeriod')}
                 </Button>
               </XStack>
             ) : null}
-            <Paragraph color="$gray10">
-              מחירי נסיעה נשמרים לפני מע״מ. שיעור המע״מ נשמר בכל נסיעה ומשמש לחישוב הסכום הכולל
-              והיתרה; נסיעות ישנות ללא שיעור מוגדר מוצגות ללא מע״מ.
-            </Paragraph>
+            <Paragraph color="$gray10">{t('financeUi.vatNote')}</Paragraph>
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           </Card>
 
           <XStack flexWrap="wrap" gap="$2">
             {(
               [
-                ['summary', 'סיכום'],
-                ['ledger', 'כרטסת ותנועות'],
-                ['receivables', 'חובות לקבל'],
-                ['payables', 'חובות לתשלום'],
+                ['summary', t('financeUi.tabs.summary')],
+                ['ledger', t('financeUi.tabs.ledger')],
+                ['receivables', t('financeUi.tabs.receivables')],
+                ['payables', t('financeUi.tabs.payables')],
               ] as Array<[typeof tab, string]>
             ).map(([value, label]) => (
               <Button
@@ -464,45 +464,49 @@ export default function FinanceScreen() {
 
           {tab === 'summary' ? (
             <Card elevate padding="$4" gap="$3">
-              <H2>סיכום כספי</H2>
-              {dataLoading ? <Paragraph>טוען נתונים…</Paragraph> : null}
+              <H2>{t('financeUi.summary')}</H2>
+              {dataLoading ? <Paragraph>{t('financeUi.loading')}</Paragraph> : null}
               <XStack flexWrap="wrap" gap="$3">
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">הכנסות לפני מע״מ</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.revenueBeforeVat')}</Paragraph>
                   <H2>{ils(revenue)}</H2>
                 </Card>
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">מע״מ הכנסות</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.revenueVat')}</Paragraph>
                   <H2>{ils(vatRevenue)}</H2>
                 </Card>
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">הכנסות כולל מע״מ</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.revenueWithVat')}</Paragraph>
                   <H2>{ils(revenueAfterVat)}</H2>
                 </Card>
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">הוצאות נהגים</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.driverExpenses')}</Paragraph>
                   <H2>{ils(expenses)}</H2>
                 </Card>
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">רווח גולמי לפני מע״מ</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.grossProfit')}</Paragraph>
                   <H2>{ils(revenue - expenses)}</H2>
                 </Card>
                 <Card padding="$3" flex={1} minWidth={190}>
-                  <Paragraph color="$gray10">חובות פתוחים</Paragraph>
+                  <Paragraph color="$gray10">{t('financeUi.openDebts')}</Paragraph>
                   <H2>{ils(receivableBalance + payableBalance)}</H2>
                 </Card>
               </XStack>
               <XStack flexWrap="wrap" gap="$3">
-                <Paragraph>יתרה לגבייה: {ils(receivableBalance)}</Paragraph>
-                <Paragraph>יתרה לתשלום לנהגים: {ils(payableBalance)}</Paragraph>
-                <Paragraph>{activeTrips.length} נסיעות בתקופה</Paragraph>
+                <Paragraph>
+                  {t('financeUi.receivableBalance', { amount: ils(receivableBalance) })}
+                </Paragraph>
+                <Paragraph>
+                  {t('financeUi.payableBalance', { amount: ils(payableBalance) })}
+                </Paragraph>
+                <Paragraph>{t('financeUi.tripCount', { count: activeTrips.length })}</Paragraph>
               </XStack>
             </Card>
           ) : null}
 
           {tab === 'ledger' ? (
             <Card elevate padding="$4" gap="$3">
-              <H2>תנועות לפי תאריך תשלום</H2>
+              <H2>{t('financeUi.paymentsByDate')}</H2>
               <XStack flexWrap="wrap" gap="$2">
                 {(['all', 'BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER'] as PaymentMethodFilter[]).map(
                   (value) => (
@@ -512,23 +516,23 @@ export default function FinanceScreen() {
                       theme={paymentMethodFilter === value ? 'blue' : 'alt1'}
                       onPress={() => setPaymentMethodFilter(value)}
                     >
-                      {value === 'all' ? 'כל אמצעי התשלום' : paymentMethodLabels[value]}
+                      {value === 'all' ? t('financeUi.allMethods') : paymentMethodLabels[value]}
                     </Button>
                   ),
                 )}
               </XStack>
-              {paymentsLoading ? <Paragraph>טוען תנועות תשלום…</Paragraph> : null}
+              {paymentsLoading ? <Paragraph>{t('financeUi.loadingPayments')}</Paragraph> : null}
               {filteredPayments.length === 0 ? (
-                <Paragraph color="$gray10">אין תשלומים שנרשמו בתאריכים שנבחרו</Paragraph>
+                <Paragraph color="$gray10">{t('financeUi.noPayments')}</Paragraph>
               ) : (
                 filteredPayments.map((payment) => {
                   const trip = paymentTrips[payment.tripId];
                   const party =
                     payment.direction === 'RECEIVABLE'
-                      ? (trip?.customerName ?? 'לקוח')
+                      ? (trip?.customerName ?? t('financeUi.customer'))
                       : trip?.driverId
-                        ? (driverNames.get(trip.driverId) ?? 'נהג')
-                        : 'נהג';
+                        ? (driverNames.get(trip.driverId) ?? t('financeUi.driver'))
+                        : t('financeUi.driver');
                   return (
                     <XStack
                       key={payment.id}
@@ -542,18 +546,18 @@ export default function FinanceScreen() {
                     >
                       <YStack flex={1} minWidth={180}>
                         <Paragraph fontWeight="700">
-                          {party} · {trip?.title ?? `נסיעה ${payment.tripId}`}
+                          {party} · {trip?.title ?? t('financeUi.trip', { id: payment.tripId })}
                         </Paragraph>
                         <Paragraph color="$gray10">
-                          {payment.paymentDate.toLocaleDateString('he-IL', {
+                          {payment.paymentDate.toLocaleDateString(locale, {
                             timeZone: 'Asia/Jerusalem',
                           })}{' '}
                           ·{' '}
                           {payment.kind === 'REVERSAL'
-                            ? 'ביטול תנועה'
+                            ? t('financeUi.reversal')
                             : payment.direction === 'RECEIVABLE'
-                              ? 'תקבול'
-                              : 'תשלום לנהג'}{' '}
+                              ? t('financeUi.receipt')
+                              : t('financeUi.driverPayment')}{' '}
                           · {paymentMethodLabels[payment.method]}
                         </Paragraph>
                       </YStack>
@@ -565,14 +569,14 @@ export default function FinanceScreen() {
                   );
                 })
               )}
-              <H2>כרטסת לפי נסיעה</H2>
+              <H2>{t('financeUi.ledger')}</H2>
               <XStack flexWrap="wrap" gap="$2">
-                <RtlInput
+                <Input
                   flex={1}
                   minWidth={200}
                   value={customerFilter}
                   onChangeText={setCustomerFilter}
-                  placeholder="חיפוש לקוח או נהג"
+                  placeholder={t('financeUi.search')}
                 />
                 {(['all', 'RECEIVABLE', 'PAYABLE'] as LedgerDirection[]).map((value) => (
                   <Button
@@ -581,7 +585,11 @@ export default function FinanceScreen() {
                     theme={direction === value ? 'blue' : 'alt1'}
                     onPress={() => setDirection(value)}
                   >
-                    {value === 'all' ? 'כל התנועות' : value === 'RECEIVABLE' ? 'הכנסות' : 'הוצאות'}
+                    {value === 'all'
+                      ? t('financeUi.allTransactions')
+                      : value === 'RECEIVABLE'
+                        ? t('financeUi.income')
+                        : t('financeUi.expenses')}
                   </Button>
                 ))}
                 {(['all', 'open', 'settled'] as BalanceFilter[]).map((value) => (
@@ -591,13 +599,17 @@ export default function FinanceScreen() {
                     theme={balanceFilter === value ? 'blue' : 'alt1'}
                     onPress={() => setBalanceFilter(value)}
                   >
-                    {value === 'all' ? 'כל המצבים' : value === 'open' ? 'יתרה פתוחה' : 'מסולקות'}
+                    {value === 'all'
+                      ? t('financeUi.allStates')
+                      : value === 'open'
+                        ? t('financeUi.openBalance')
+                        : t('financeUi.settled')}
                   </Button>
                 ))}
               </XStack>
-              {dataLoading ? <Paragraph>טוען נתונים…</Paragraph> : null}
+              {dataLoading ? <Paragraph>{t('financeUi.loading')}</Paragraph> : null}
               {filteredTrips.length === 0 ? (
-                <Paragraph color="$gray10">אין תנועות מתאימות לתקופה ולמסננים שנבחרו</Paragraph>
+                <Paragraph color="$gray10">{t('financeUi.noTransactions')}</Paragraph>
               ) : (
                 filteredTrips.map((trip) => {
                   const customerOutstanding = openBalance(
@@ -624,26 +636,33 @@ export default function FinanceScreen() {
                         <YStack flex={1} minWidth={180}>
                           <Paragraph fontWeight="700">{trip.title}</Paragraph>
                           <Paragraph color="$gray10">
-                            {trip.startAt.toLocaleDateString('he-IL', {
+                            {trip.startAt.toLocaleDateString(locale, {
                               timeZone: 'Asia/Jerusalem',
                             })}{' '}
                             ·{' '}
                             {customerNames.get(trip.customerId) ??
                               trip.customerName ??
-                              'לקוח לא ידוע'}
+                              t('financeUi.unknownCustomer')}
                           </Paragraph>
                         </YStack>
                         <Paragraph>
-                          הכנסה {ils(trip.customerPriceAgorot)} · מע״מ {ils(tripVatAgorot(trip))} ·
-                          כולל {ils(tripReceivableAgorot(trip))} · התקבל {ils(balancePaid(trip))} ·
-                          יתרה {ils(customerOutstanding)}
+                          {t('financeUi.customerCharge', {
+                            income: ils(trip.customerPriceAgorot),
+                            vat: ils(tripVatAgorot(trip)),
+                            total: ils(tripReceivableAgorot(trip)),
+                            paid: ils(balancePaid(trip)),
+                            balance: ils(customerOutstanding),
+                          })}
                         </Paragraph>
                       </XStack>
                       {trip.driverId ? (
                         <Paragraph>
-                          נהג: {driverNames.get(trip.driverId) ?? 'לא ידוע'} · הוצאה{' '}
-                          {ils(trip.driverCostAgorot)} · שולם {ils(driverPaid(trip))} · יתרה{' '}
-                          {ils(driverOutstanding)}
+                          {t('financeUi.driverCharge', {
+                            driver: driverNames.get(trip.driverId) ?? t('financeUi.unknown'),
+                            cost: ils(trip.driverCostAgorot),
+                            paid: ils(driverPaid(trip)),
+                            balance: ils(driverOutstanding),
+                          })}
                         </Paragraph>
                       ) : null}
                     </YStack>
@@ -655,9 +674,9 @@ export default function FinanceScreen() {
 
           {tab === 'receivables' ? (
             <Card elevate padding="$4" gap="$3">
-              <H2>לקוחות ביתרה פתוחה</H2>
+              <H2>{t('financeUi.openCustomerBalances')}</H2>
               {receivables.length === 0 ? (
-                <Paragraph color="$gray10">אין יתרות פתוחות ללקוחות בתקופה</Paragraph>
+                <Paragraph color="$gray10">{t('financeUi.noCustomerBalances')}</Paragraph>
               ) : (
                 receivables.map((item) => (
                   <XStack
@@ -675,8 +694,12 @@ export default function FinanceScreen() {
                         {customerNames.get(item.id) ?? item.name}
                       </Paragraph>
                       <Paragraph color="$gray10">
-                        {item.openTrips} נסיעות פתוחות · חיובים {ils(item.charges)} · תקבולים{' '}
-                        {ils(item.received)}
+                        {t('financeUi.customerSummary', {
+                          trips: item.openTrips,
+                          charges: ils(item.charges),
+                          paid: ils(item.received),
+                          balance: ils(item.balance),
+                        })}
                       </Paragraph>
                     </YStack>
                     <H2>{ils(item.balance)}</H2>
@@ -688,9 +711,9 @@ export default function FinanceScreen() {
 
           {tab === 'payables' ? (
             <Card elevate padding="$4" gap="$3">
-              <H2>נהגים ביתרה לתשלום</H2>
+              <H2>{t('financeUi.openDriverBalances')}</H2>
               {payables.length === 0 ? (
-                <Paragraph color="$gray10">אין יתרות פתוחות לנהגים בתקופה</Paragraph>
+                <Paragraph color="$gray10">{t('financeUi.noDriverBalances')}</Paragraph>
               ) : (
                 payables.map((item) => (
                   <XStack
@@ -706,8 +729,12 @@ export default function FinanceScreen() {
                     <YStack flex={1}>
                       <Paragraph fontWeight="700">{item.name}</Paragraph>
                       <Paragraph color="$gray10">
-                        {item.openTrips} נסיעות פתוחות · עלויות {ils(item.charges)} · תשלומים{' '}
-                        {ils(item.paid)}
+                        {t('financeUi.driverSummary', {
+                          trips: item.openTrips,
+                          charges: ils(item.charges),
+                          paid: ils(item.paid),
+                          balance: ils(item.balance),
+                        })}
                       </Paragraph>
                     </YStack>
                     <H2>{ils(item.balance)}</H2>

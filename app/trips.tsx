@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
-import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Input } from '../src/ui/Input';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
@@ -33,41 +33,13 @@ import { formatIlsAgorot as ils } from '../src/features/finance/money';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 
 type StatusFilter = TripStatus | 'all';
-const statusLabels: Record<TripStatus, string> = {
-  planned: 'מתוכננת',
-  confirmed: 'מאושרת',
-  in_progress: 'בביצוע',
-  completed: 'הושלמה',
-  cancelled: 'בוטלה',
-};
-const actionLabels: Record<TripActivity['action'], string> = {
-  created: 'הנסיעה נוצרה',
-  updated: 'פרטי הנסיעה עודכנו',
-  status_changed: 'סטטוס הנסיעה השתנה',
-};
-const fieldLabels: Record<string, string> = {
-  title: 'כותרת',
-  customerId: 'לקוח',
-  customerName: 'שם לקוח',
-  description: 'תיאור',
-  origin: 'מוצא',
-  destination: 'יעד',
-  startAt: 'שעת התחלה',
-  endAt: 'שעת סיום',
-  driverId: 'נהג',
-  vehicleId: 'רכב',
-  customerPriceAgorot: 'מחיר',
-  driverCostAgorot: 'עלות',
-  vatRateBasisPoints: 'שיעור מע״מ',
-  notes: 'הערות',
-  status: 'סטטוס',
-};
 const israelDateKey = (date: Date) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(date);
-const dateLabel = (key: string) =>
-  new Date(`${key}T12:00:00.000Z`).toLocaleDateString('he-IL', {
+const dateLabel = (key: string, locale: string) =>
+  new Date(`${key}T12:00:00.000Z`).toLocaleDateString(locale, {
     timeZone: 'Asia/Jerusalem',
     weekday: 'long',
     day: 'numeric',
@@ -82,15 +54,46 @@ const addDays = (date: string, days: number) => {
 const duplicateSchema = z.object({
   date: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך תקין לשכפול')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'tripUi.invalidDate')
     .refine((value) => {
       const parsed = new Date(`${value}T00:00:00.000Z`);
       return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-    }, 'יש לבחור תאריך תקין לשכפול'),
+    }, 'tripUi.invalidDate'),
 });
 type DuplicateValues = z.infer<typeof duplicateSchema>;
 
 export default function TripsScreen() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
+  const statusLabels: Record<TripStatus, string> = {
+    planned: t('tripUi.statuses.planned'),
+    confirmed: t('tripUi.statuses.confirmed'),
+    in_progress: t('tripUi.statuses.in_progress'),
+    completed: t('tripUi.statuses.completed'),
+    cancelled: t('tripUi.statuses.cancelled'),
+  };
+  const actionLabels: Record<TripActivity['action'], string> = {
+    created: t('tripUi.actions.created'),
+    updated: t('tripUi.actions.updated'),
+    status_changed: t('tripUi.actions.status_changed'),
+  };
+  const fieldLabels: Record<string, string> = {
+    title: t('tripUi.fields.title'),
+    customerId: t('tripUi.fields.customerId'),
+    customerName: t('tripUi.fields.customerName'),
+    description: t('tripUi.fields.description'),
+    origin: t('tripUi.fields.origin'),
+    destination: t('tripUi.fields.destination'),
+    startAt: t('tripUi.fields.startAt'),
+    endAt: t('tripUi.fields.endAt'),
+    driverId: t('tripUi.fields.driverId'),
+    vehicleId: t('tripUi.fields.vehicleId'),
+    customerPriceAgorot: t('tripUi.fields.customerPriceAgorot'),
+    driverCostAgorot: t('tripUi.fields.driverCostAgorot'),
+    vatRateBasisPoints: t('tripUi.fields.vatRateBasisPoints'),
+    notes: t('tripUi.fields.notes'),
+    status: t('tripUi.fields.status'),
+  };
   const router = useRouter();
   const params = useLocalSearchParams<{ tripId?: string }>();
   const { user, loading } = useSession();
@@ -233,7 +236,7 @@ export default function TripsScreen() {
     });
     const startAt = parseJerusalemDateTime(values.date, startTime);
     if (!startAt) {
-      setError('יש לבחור תאריך תקין לשכפול');
+      setError(t('tripUi.invalidDate'));
       return;
     }
     const tripData: NewTrip = {
@@ -262,21 +265,19 @@ export default function TripsScreen() {
       const found = findTripAssignmentConflicts(knownTrips, tripData);
       setConflicts(found);
       if (found.length > 0 && !allowConflicts) {
-        setConflictNotice(
-          'נמצאה חפיפה ברכב או בנהג. אפשר לבחור תאריך אחר או לאשר את השכפול במפורש.',
-        );
+        setConflictNotice(t('tripUi.conflictWarning'));
         return;
       }
       await createTrip(tripData, { knownTrips, allowConflicts });
       setDuplicateTarget(null);
       setConflicts([]);
-      setNotice('הנסיעה שוכפלה לתאריך שנבחר');
+      setNotice(t('tripUi.duplicated'));
     } catch (cause) {
       if (cause instanceof TripConflictError) {
         setConflicts(findTripAssignmentConflicts(trips, tripData));
-        setConflictNotice('נמצאה חפיפה שנשמרה במקביל. יש לבדוק ולאשר את השיבוץ.');
+        setConflictNotice(t('tripUi.concurrentConflict'));
       } else {
-        setError(cause instanceof Error ? cause.message : 'שכפול הנסיעה נכשל');
+        setError(cause instanceof Error ? cause.message : t('tripUi.duplicateFailed'));
       }
     } finally {
       setSaving(false);
@@ -294,9 +295,9 @@ export default function TripsScreen() {
     try {
       await deleteTrip(trip.id, trips);
       setSelectedTrip(null);
-      setNotice('הנסיעה הוסרה');
+      setNotice(t('tripUi.deleted'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'הסרת הנסיעה נכשלה');
+      setError(cause instanceof Error ? cause.message : t('tripUi.deleteFailed'));
     } finally {
       setSaving(false);
     }
@@ -314,7 +315,7 @@ export default function TripsScreen() {
     return (
       <YStack flex={1} alignItems="center" justifyContent="center">
         <Paragraph>
-          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+          {!firebaseConfigured ? t('tripUi.firebaseMissing') : t('tripUi.loading')}
         </Paragraph>
       </YStack>
     );
@@ -322,39 +323,39 @@ export default function TripsScreen() {
 
   return (
     <YStack flex={1} backgroundColor="$gray1">
-      <PageHeader title="נסיעות" description="חיפוש, סינון והיסטוריית נסיעות" />
+      <PageHeader title={t('tripUi.pageTitle')} description={t('tripUi.pageDescription')} />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={1040} gap="$4">
           {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
-            <H2>חיפוש וסינון</H2>
-            <RtlInput
+            <H2>{t('tripUi.searchAndFilter')}</H2>
+            <Input
               value={query}
               onChangeText={setQuery}
-              placeholder="חיפוש נסיעה, לקוח, מוצא או יעד"
+              placeholder={t('tripUi.searchPlaceholder')}
             />
             <XStack flexWrap="wrap" gap="$2">
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={160}
                 value={customerFilter}
                 onChangeText={setCustomerFilter}
-                placeholder="לקוח"
+                placeholder={t('tripUi.customerPlaceholder')}
               />
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={160}
                 value={driverFilter}
                 onChangeText={setDriverFilter}
-                placeholder="נהג"
+                placeholder={t('tripUi.driverPlaceholder')}
               />
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={160}
                 value={vehicleFilter}
                 onChangeText={setVehicleFilter}
-                placeholder="רכב"
+                placeholder={t('tripUi.vehiclePlaceholder')}
               />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
@@ -388,7 +389,7 @@ export default function TripsScreen() {
                   theme={statusFilter === value ? 'blue' : 'alt1'}
                   onPress={() => setStatusFilter(value)}
                 >
-                  {value === 'all' ? 'כל הסטטוסים' : statusLabels[value]}
+                  {value === 'all' ? t('tripUi.allStatuses') : statusLabels[value]}
                 </Button>
               ))}
             </XStack>
@@ -401,7 +402,11 @@ export default function TripsScreen() {
                     theme={seriesFilter === value ? 'blue' : 'alt1'}
                     onPress={() => setSeriesFilter(value)}
                   >
-                    {value === 'all' ? 'כל הסוגים' : value === 'manual' ? 'ידניות' : 'חוזרות'}
+                    {value === 'all'
+                      ? t('tripUi.allTypes')
+                      : value === 'manual'
+                        ? t('tripUi.manualTypes')
+                        : t('tripUi.recurringTypes')}
                   </Button>
                 ),
               )}
@@ -409,11 +414,11 @@ export default function TripsScreen() {
           </Card>
           <Card elevate padding="$4" gap="$3">
             <XStack justifyContent="space-between" alignItems="center">
-              <H2>תוצאות ({visibleTrips.length})</H2>
-              {loadingTrips ? <Paragraph>טוען…</Paragraph> : null}
+              <H2>{t('tripUi.resultsCount', { count: visibleTrips.length })}</H2>
+              {loadingTrips ? <Paragraph>{t('tripUi.loading')}</Paragraph> : null}
             </XStack>
             {visibleTrips.length === 0 && !loadingTrips ? (
-              <Paragraph color="$gray10">לא נמצאו נסיעות מתאימות</Paragraph>
+              <Paragraph color="$gray10">{t('tripUi.noResults')}</Paragraph>
             ) : (
               visibleTrips.map((trip) => (
                 <XStack
@@ -432,12 +437,12 @@ export default function TripsScreen() {
                     <Paragraph color="$gray10">
                       {customers.find((item) => item.id === trip.customerId)?.name ??
                         trip.customerName ??
-                        'לקוח לא ידוע'}{' '}
+                        t('tripUi.unknownCustomer')}{' '}
                       · {israelDateKey(trip.startAt)} · {statusLabels[trip.status]}
                     </Paragraph>
                   </YStack>
                   <Paragraph>
-                    {trip.startAt.toLocaleTimeString('he-IL', {
+                    {trip.startAt.toLocaleTimeString(locale, {
                       timeZone: 'Asia/Jerusalem',
                       hour: '2-digit',
                       minute: '2-digit',
@@ -470,21 +475,21 @@ export default function TripsScreen() {
             >
               <Card elevate padding="$4" gap="$3" width="100%">
                 <XStack justifyContent="space-between" alignItems="center">
-                  <H2>פרטי נסיעה והיסטוריה</H2>
+                  <H2>{t('tripUi.detailsTitle')}</H2>
                   <Button chromeless onPress={() => setSelectedTrip(null)}>
-                    סגירה
+                    {t('tripUi.close')}
                   </Button>
                 </XStack>
                 <H2>{selectedTrip.title}</H2>
                 <Paragraph>
                   {customers.find((item) => item.id === selectedTrip.customerId)?.name ??
                     selectedTrip.customerName ??
-                    'לקוח לא ידוע'}{' '}
+                    t('tripUi.unknownCustomer')}{' '}
                   · {statusLabels[selectedTrip.status]}
                 </Paragraph>
                 <Paragraph>
-                  {dateLabel(israelDateKey(selectedTrip.startAt))} ·{' '}
-                  {selectedTrip.startAt.toLocaleTimeString('he-IL', {
+                  {dateLabel(israelDateKey(selectedTrip.startAt), locale)} ·{' '}
+                  {selectedTrip.startAt.toLocaleTimeString(locale, {
                     timeZone: 'Asia/Jerusalem',
                     hour: '2-digit',
                     minute: '2-digit',
@@ -492,21 +497,23 @@ export default function TripsScreen() {
                 </Paragraph>
                 {selectedTrip.driverId ? (
                   <Paragraph>
-                    נהג:{' '}
+                    {t('tripUi.driverLabel')}
                     {drivers.find((driver) => driver.id === selectedTrip.driverId)?.fullName ??
-                      'לא ידוע'}
+                      t('tripUi.unknown')}
                   </Paragraph>
                 ) : null}
                 {selectedTrip.vehicleId ? (
                   <Paragraph>
-                    רכב:{' '}
+                    {t('tripUi.vehicleLabel')}
                     {vehicles.find((vehicle) => vehicle.id === selectedTrip.vehicleId)?.name ??
-                      'לא ידוע'}
+                      t('tripUi.unknown')}
                   </Paragraph>
                 ) : null}
                 <Paragraph>
-                  מחיר: {ils(selectedTrip.customerPriceAgorot)} · עלות נהג:{' '}
-                  {ils(selectedTrip.driverCostAgorot)}
+                  {t('tripUi.priceAndCost', {
+                    price: ils(selectedTrip.customerPriceAgorot),
+                    cost: ils(selectedTrip.driverCostAgorot),
+                  })}
                 </Paragraph>
                 <XStack flexWrap="wrap" gap="$2">
                   <Button
@@ -515,7 +522,7 @@ export default function TripsScreen() {
                       setSelectedTrip(null);
                     }}
                   >
-                    שכפול לתאריך אחר
+                    {t('tripUi.duplicateToDate')}
                   </Button>
                   <Button
                     onPress={() => {
@@ -523,7 +530,7 @@ export default function TripsScreen() {
                       router.push('/');
                     }}
                   >
-                    לוח שנה
+                    {t('tripUi.calendar')}
                   </Button>
                   {selectedTrip.status === 'cancelled' ? (
                     <Button
@@ -532,19 +539,19 @@ export default function TripsScreen() {
                       onPress={() => {
                         if (
                           typeof window !== 'undefined' &&
-                          window.confirm(`להסיר את הנסיעה ${selectedTrip.title}?`)
+                          window.confirm(t('tripUi.confirmDelete', { title: selectedTrip.title }))
                         ) {
                           void removeTrip(selectedTrip);
                         }
                       }}
                     >
-                      הסרת נסיעה
+                      {t('tripUi.deleteTrip')}
                     </Button>
                   ) : null}
                 </XStack>
-                <H2>היסטוריית שינויים</H2>
+                <H2>{t('tripUi.historyTitle')}</H2>
                 {activity.length === 0 ? (
-                  <Paragraph color="$gray10">אין היסטוריה זמינה לנסיעה</Paragraph>
+                  <Paragraph color="$gray10">{t('tripUi.noHistory')}</Paragraph>
                 ) : (
                   activity.map((item) => (
                     <YStack
@@ -556,10 +563,12 @@ export default function TripsScreen() {
                     >
                       <Paragraph fontWeight="700">{activityText(item)}</Paragraph>
                       <Paragraph color="$gray10">
-                        {item.occurredAt.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}
+                        {item.occurredAt.toLocaleString(locale, { timeZone: 'Asia/Jerusalem' })}
                       </Paragraph>
                       {item.cancellationReason ? (
-                        <Paragraph>סיבת ביטול: {item.cancellationReason}</Paragraph>
+                        <Paragraph>
+                          {t('tripUi.cancellationReason', { reason: item.cancellationReason })}
+                        </Paragraph>
                       ) : null}
                     </YStack>
                   ))
@@ -585,15 +594,15 @@ export default function TripsScreen() {
             padding="$3"
           >
             <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
-              <H2>שכפול נסיעה</H2>
+              <H2>{t('tripUi.duplicateTitle')}</H2>
               <Paragraph>
                 {duplicateTarget.title} ·{' '}
                 {customers.find((item) => item.id === duplicateTarget.customerId)?.name ??
                   duplicateTarget.customerName ??
-                  'לקוח לא ידוע'}
+                  t('tripUi.unknownCustomer')}
               </Paragraph>
-              <Paragraph>התאריך החדש (השעות והמחירים יועתקו)</Paragraph>
-              <RtlInput
+              <Paragraph>{t('tripUi.newDateHint')}</Paragraph>
+              <Input
                 value={duplicateDate}
                 onChangeText={(value) => {
                   setDuplicateDate(value);
@@ -601,25 +610,27 @@ export default function TripsScreen() {
                   setConflictNotice('');
                 }}
                 placeholder="YYYY-MM-DD"
-                errorMessage={duplicateErrors.date?.message}
+                errorMessage={
+                  duplicateErrors.date?.message ? t(duplicateErrors.date.message) : undefined
+                }
               />
               {conflictNotice ? <Paragraph color="$orange10">{conflictNotice}</Paragraph> : null}
               {conflicts.map((item) => (
                 <Paragraph key={`${item.trip.id}-${item.vehicleConflict}-${item.driverConflict}`}>
-                  {item.trip.title}: {item.vehicleConflict ? 'הרכב תפוס' : ''}
+                  {item.trip.title}: {item.vehicleConflict ? t('tripUi.vehicleBusy') : ''}
                   {item.vehicleConflict && item.driverConflict ? ' · ' : ''}
-                  {item.driverConflict ? 'הנהג משובץ' : ''}
+                  {item.driverConflict ? t('tripUi.driverBusy') : ''}
                 </Paragraph>
               ))}
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack flexWrap="wrap" gap="$2">
                 {conflicts.length > 0 ? (
                   <Button theme="blue" onPress={() => saveDuplicate(true)} disabled={saving}>
-                    {saving ? 'שומר…' : 'אישור שכפול למרות החפיפה'}
+                    {saving ? t('tripUi.saving') : t('tripUi.confirmDuplicateWithConflict')}
                   </Button>
                 ) : (
                   <Button theme="blue" onPress={() => saveDuplicate(false)} disabled={saving}>
-                    {saving ? 'בודק ושומר…' : 'שמירת העותק'}
+                    {saving ? t('tripUi.checkingAndSaving') : t('tripUi.saveCopy')}
                   </Button>
                 )}
                 <Button
@@ -629,7 +640,7 @@ export default function TripsScreen() {
                     setConflictNotice('');
                   }}
                 >
-                  ביטול
+                  {t('tripUi.cancel')}
                 </Button>
               </XStack>
             </Card>

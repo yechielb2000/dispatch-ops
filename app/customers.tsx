@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
-import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Input } from '../src/ui/Input';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { useSession } from '../src/features/auth/useSession';
@@ -22,6 +22,7 @@ import { PageHeader } from '../src/ui/PageHeader';
 import { FormInput } from '../src/ui/FormInput';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 
 type CustomerFilter = 'active' | 'inactive';
@@ -42,16 +43,8 @@ const emptyCustomer: CustomerFormValues = {
   notes: '',
 };
 
-const customerStatusLabel = (status: string) =>
-  ({
-    planned: 'מתוכננת',
-    confirmed: 'מאושרת',
-    in_progress: 'בביצוע',
-    completed: 'הושלמה',
-    cancelled: 'בוטלה',
-  })[status] ?? status;
-
 export default function CustomersScreen() {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { user, loading } = useSession();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -149,9 +142,9 @@ export default function CustomersScreen() {
       else await createCustomer(input);
       setFormOpen(false);
       resetForm();
-      setNotice(editingCustomerId ? 'פרטי הלקוח עודכנו' : 'הלקוח נוסף');
+      setNotice(editingCustomerId ? t('customerUi.updated') : t('customerUi.added'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'שמירת הלקוח נכשלה');
+      setError(cause instanceof Error ? cause.message : t('customerUi.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -163,9 +156,11 @@ export default function CustomersScreen() {
     try {
       await setCustomerActive(customer.id, !customer.isActive);
       setSelectedCustomerId(null);
-      setNotice(customer.isActive ? 'הלקוח הועבר לארכיון' : 'הלקוח הופעל מחדש');
+      setNotice(
+        customer.isActive ? t('customerUi.archivedNotice') : t('customerUi.reactivatedNotice'),
+      );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'עדכון מצב הלקוח נכשל');
+      setError(cause instanceof Error ? cause.message : t('customerUi.stateFailed'));
     } finally {
       setSaving(false);
     }
@@ -178,9 +173,9 @@ export default function CustomersScreen() {
     try {
       await deleteCustomer(customer.id);
       setSelectedCustomerId(null);
-      setNotice('רשומת הלקוח הוסרה');
+      setNotice(t('customerUi.removed'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'מחיקת הלקוח נכשלה');
+      setError(cause instanceof Error ? cause.message : t('customerUi.removeFailed'));
     } finally {
       setSaving(false);
     }
@@ -203,31 +198,31 @@ export default function CustomersScreen() {
         <YStack width="100%" maxWidth={920} gap="$4">
           <Card elevate padding="$4" gap="$3">
             <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
-              <H2>{filter === 'active' ? 'לקוחות פעילים' : 'לקוחות בארכיון'}</H2>
+              <H2>{filter === 'active' ? t('customerUi.active') : t('customerUi.archived')}</H2>
               <Button theme="blue" onPress={openNewCustomer}>
-                ＋ לקוח חדש
+                ＋ {t('customerUi.new')}
               </Button>
             </XStack>
-            <RtlInput value={search} onChangeText={setSearch} placeholder="חיפוש לפי שם" />
+            <Input value={search} onChangeText={setSearch} placeholder={t('customerUi.search')} />
             <XStack gap="$2">
               <Button
                 theme={filter === 'active' ? 'blue' : 'alt1'}
                 onPress={() => setFilter('active')}
               >
-                פעילים
+                {t('customerUi.activeTab')}
               </Button>
               <Button
                 theme={filter === 'inactive' ? 'blue' : 'alt1'}
                 onPress={() => setFilter('inactive')}
               >
-                ארכיון
+                {t('customerUi.archiveTab')}
               </Button>
             </XStack>
             {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {visibleCustomers.length === 0 ? (
               <Paragraph color="$gray10">
-                {search ? 'לא נמצאו לקוחות מתאימים' : 'אין לקוחות להצגה'}
+                {search ? t('customerUi.noMatches') : t('customerUi.empty')}
               </Paragraph>
             ) : (
               visibleCustomers.map((customer) => (
@@ -244,11 +239,11 @@ export default function CustomersScreen() {
                     <Paragraph fontWeight="700">{customer.name}</Paragraph>
                     <Paragraph color="$gray10">
                       {[customer.phone, customer.email].filter(Boolean).join(' · ') ||
-                        'אין פרטי קשר'}
+                        t('customerUi.noContact')}
                     </Paragraph>
                   </YStack>
                   <Button size="$2" onPress={() => setSelectedCustomerId(customer.id)}>
-                    עריכה
+                    {t('customerUi.edit')}
                   </Button>
                 </XStack>
               ))
@@ -277,33 +272,33 @@ export default function CustomersScreen() {
           >
             <Card elevate padding="$4" gap="$3" width="100%">
               <XStack justifyContent="space-between" alignItems="center">
-                <H2>{editingCustomerId ? 'עריכת לקוח' : 'לקוח חדש'}</H2>
+                <H2>{editingCustomerId ? t('customerUi.editTitle') : t('customerUi.new')}</H2>
                 <Button chromeless onPress={() => setFormOpen(false)}>
-                  סגירה
+                  {t('common.close')}
                 </Button>
               </XStack>
-              <FormInput control={control} name="name" placeholder="שם הלקוח" />
+              <FormInput control={control} name="name" placeholder={t('customerUi.customerName')} />
               <FormInput
                 control={control}
                 name="phone"
-                placeholder="טלפון"
+                placeholder={t('customerUi.phone')}
                 keyboardType="phone-pad"
               />
               <FormInput
                 control={control}
                 name="email"
-                placeholder="אימייל"
+                placeholder={t('customerUi.email')}
                 keyboardType="email-address"
                 autoCapitalize="none"
               />
-              <FormInput control={control} name="address" placeholder="כתובת" />
-              <FormInput control={control} name="notes" placeholder="הערות" />
+              <FormInput control={control} name="address" placeholder={t('customerUi.address')} />
+              <FormInput control={control} name="notes" placeholder={t('customerUi.notes')} />
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               <XStack gap="$2">
                 <Button theme="blue" onPress={handleSubmit(saveCustomer)} disabled={saving}>
-                  {saving ? 'שומר…' : 'שמירה'}
+                  {saving ? t('customerUi.saving') : t('customerUi.save')}
                 </Button>
-                <Button onPress={() => setFormOpen(false)}>ביטול</Button>
+                <Button onPress={() => setFormOpen(false)}>{t('customerUi.cancel')}</Button>
               </XStack>
             </Card>
           </ScrollView>
@@ -330,23 +325,31 @@ export default function CustomersScreen() {
             >
               <Card elevate padding="$4" gap="$3" width="100%">
                 <XStack justifyContent="space-between" alignItems="center">
-                  <H2>פרטי לקוח</H2>
+                  <H2>{t('customerUi.details')}</H2>
                   <Button chromeless onPress={() => setSelectedCustomerId(null)}>
-                    סגירה
+                    {t('common.close')}
                   </Button>
                 </XStack>
                 <H2>{selectedCustomer.name}</H2>
                 {selectedCustomer.phone ? (
-                  <Paragraph>טלפון: {selectedCustomer.phone}</Paragraph>
+                  <Paragraph>
+                    {t('customerUi.phone')}: {selectedCustomer.phone}
+                  </Paragraph>
                 ) : null}
                 {selectedCustomer.email ? (
-                  <Paragraph>אימייל: {selectedCustomer.email}</Paragraph>
+                  <Paragraph>
+                    {t('customerUi.email')}: {selectedCustomer.email}
+                  </Paragraph>
                 ) : null}
                 {selectedCustomer.address ? (
-                  <Paragraph>כתובת: {selectedCustomer.address}</Paragraph>
+                  <Paragraph>
+                    {t('customerUi.address')}: {selectedCustomer.address}
+                  </Paragraph>
                 ) : null}
                 {selectedCustomer.notes ? (
-                  <Paragraph>הערות: {selectedCustomer.notes}</Paragraph>
+                  <Paragraph>
+                    {t('customerUi.notes')}: {selectedCustomer.notes}
+                  </Paragraph>
                 ) : null}
                 <XStack flexWrap="wrap" gap="$2">
                   <Button
@@ -355,7 +358,7 @@ export default function CustomersScreen() {
                     height={44}
                     onPress={() => openEditFromDetails(selectedCustomer)}
                   >
-                    עריכת פרטים
+                    {t('customerUi.editDetails')}
                   </Button>
                   <Button
                     flex={1}
@@ -364,7 +367,9 @@ export default function CustomersScreen() {
                     onPress={() => toggleCustomerActive(selectedCustomer)}
                     disabled={saving}
                   >
-                    {selectedCustomer.isActive ? 'העברה לארכיון' : 'הפעלה מחדש'}
+                    {selectedCustomer.isActive
+                      ? t('customerUi.archive')
+                      : t('customerUi.reactivate')}
                   </Button>
                   {customerTrips.length === 0 ? (
                     <Button
@@ -376,27 +381,36 @@ export default function CustomersScreen() {
                       onPress={() => {
                         if (
                           typeof window !== 'undefined' &&
-                          window.confirm(`למחוק את רשומת הלקוח ${selectedCustomer.name}?`)
+                          window.confirm(
+                            t('customerUi.deleteConfirm', { name: selectedCustomer.name }),
+                          )
                         ) {
                           void removeCustomer(selectedCustomer);
                         }
                       }}
                     >
-                      הסרת לקוח
+                      {t('customerUi.remove')}
                     </Button>
                   ) : null}
                 </XStack>
                 {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-                <H2>היסטוריית נסיעות ({customerTrips.length})</H2>
+                <H2>{t('customerUi.history', { count: customerTrips.length })}</H2>
                 {customerTrips.length === 0 ? (
-                  <Paragraph color="$gray10">אין נסיעות קודמות</Paragraph>
+                  <Paragraph color="$gray10">{t('customerUi.noTrips')}</Paragraph>
                 ) : (
                   customerTrips.map((trip) => (
                     <YStack key={trip.id} padding="$2" borderBottomWidth={1} borderColor="$gray4">
-                      <Paragraph fontWeight="700">{trip.title || 'נסיעה'}</Paragraph>
+                      <Paragraph fontWeight="700">{trip.title || t('customerUi.trip')}</Paragraph>
                       <Paragraph color="$gray10">
-                        {trip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })} ·{' '}
-                        {customerStatusLabel(trip.status)}
+                        {trip.startAt.toLocaleDateString(
+                          i18n.language === 'en' ? 'en-US' : 'he-IL',
+                          { timeZone: 'Asia/Jerusalem' },
+                        )}{' '}
+                        ·{' '}
+                        {t(
+                          `common.status${trip.status === 'in_progress' ? 'InProgress' : trip.status.charAt(0).toUpperCase() + trip.status.slice(1)}`,
+                          { defaultValue: trip.status },
+                        )}
                       </Paragraph>
                     </YStack>
                   ))

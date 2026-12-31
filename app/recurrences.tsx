@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
-import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Input } from '../src/ui/Input';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { DateTimeField } from '../src/ui/DateTimeField';
@@ -51,27 +51,28 @@ import { formatIlsAgorot as ils } from '../src/features/finance/money';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 
 const dateKeySchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'יש להזין תאריך תקין')
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'recurrenceUi.validation.validDate')
   .refine((value) => {
     const date = new Date(`${value}T00:00:00.000Z`);
     return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-  }, 'יש להזין תאריך תקין');
+  }, 'recurrenceUi.validation.validDate');
 const recurrenceSchema = z
   .object({
     editScope: z.enum(['THIS_OCCURRENCE', 'THIS_AND_FUTURE', 'ENTIRE_SERIES']),
     scopeDate: z.string(),
     frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM']),
-    interval: z.string().regex(/^[1-9]\d*$/, 'יש להזין מרווח חיובי'),
+    interval: z.string().regex(/^[1-9]\d*$/, 'recurrenceUi.validation.positiveInterval'),
     weekdays: z.array(z.number().int().min(0).max(6)),
     startDate: dateKeySchema,
     endDate: dateKeySchema,
-    startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
-    endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
-    customerId: z.string().min(1, 'יש לבחור לקוח'),
-    title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
+    startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'recurrenceUi.validation.startTime'),
+    endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'recurrenceUi.validation.endTime'),
+    customerId: z.string().min(1, 'recurrenceUi.validation.customer'),
+    title: z.string().trim().min(1, 'recurrenceUi.validation.title'),
     origin: z.string(),
     destination: z.string(),
     driverId: z.string(),
@@ -80,13 +81,13 @@ const recurrenceSchema = z
       .string()
       .refine(
         (value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value),
-        'יש להזין סכום חיובי תקין',
+        'recurrenceUi.validation.positiveAmount',
       ),
     cost: z
       .string()
       .refine(
         (value) => value === '' || /^\d+(?:\.\d{1,2})?$/.test(value),
-        'יש להזין סכום חיובי תקין',
+        'recurrenceUi.validation.positiveAmount',
       ),
     notes: z.string(),
   })
@@ -95,7 +96,7 @@ const recurrenceSchema = z
       context.addIssue({
         code: 'custom',
         path: ['endDate'],
-        message: 'תאריך הסיום חייב להיות אחרי תאריך ההתחלה',
+        message: 'recurrenceUi.validation.endAfterStartDate',
       });
     }
     const [startHour, startMinute] = values.startTime.split(':').map(Number);
@@ -104,14 +105,18 @@ const recurrenceSchema = z
       context.addIssue({
         code: 'custom',
         path: ['endTime'],
-        message: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה',
+        message: 'recurrenceUi.validation.endAfterStartTime',
       });
     }
     if (
       (values.frequency === 'WEEKLY' || values.frequency === 'CUSTOM') &&
       values.weekdays.length === 0
     ) {
-      context.addIssue({ code: 'custom', path: ['weekdays'], message: 'יש לבחור לפחות יום אחד' });
+      context.addIssue({
+        code: 'custom',
+        path: ['weekdays'],
+        message: 'recurrenceUi.validation.atLeastOneDay',
+      });
     }
   });
 type RecurrenceFormValues = z.infer<typeof recurrenceSchema>;
@@ -135,17 +140,12 @@ const defaultRecurrenceForm = (): RecurrenceFormValues => ({
   cost: '',
   notes: '',
 });
-const cancellationSchema = z.object({ reason: z.string().trim().min(1, 'יש להזין סיבת ביטול') });
+const cancellationSchema = z.object({
+  reason: z.string().trim().min(1, 'recurrenceUi.validation.cancellationReason'),
+});
 type CancellationValues = z.infer<typeof cancellationSchema>;
 
-const weekdays = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 const frequencies: RecurrenceFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'CUSTOM'];
-const frequencyLabels: Record<RecurrenceFrequency, string> = {
-  DAILY: 'יומית',
-  WEEKLY: 'שבועית',
-  MONTHLY: 'חודשית',
-  CUSTOM: 'ימים מותאמים',
-};
 const tripStatusLabels: Record<Trip['status'], string> = {
   planned: 'מתוכננת',
   confirmed: 'מאושרת',
@@ -154,9 +154,9 @@ const tripStatusLabels: Record<Trip['status'], string> = {
   cancelled: 'בוטלה',
 };
 const editScopeOptions: Array<{ value: SeriesEditScope; label: string }> = [
-  { value: 'THIS_OCCURRENCE', label: 'המופע הזה' },
-  { value: 'THIS_AND_FUTURE', label: 'המופע הזה והבאים' },
-  { value: 'ENTIRE_SERIES', label: 'כל הסדרה' },
+  { value: 'THIS_OCCURRENCE', label: 'recurrenceUi.scopes.THIS_OCCURRENCE' },
+  { value: 'THIS_AND_FUTURE', label: 'recurrenceUi.scopes.THIS_AND_FUTURE' },
+  { value: 'ENTIRE_SERIES', label: 'recurrenceUi.scopes.ENTIRE_SERIES' },
 ];
 const todayInIsrael = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
@@ -178,6 +178,22 @@ const israelTime = (date: Date) =>
 const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
 
 export default function RecurrencesScreen() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
+  const weekdays = t('recurrenceUi.weekdays', { returnObjects: true }) as string[];
+  const frequencyLabels: Record<RecurrenceFrequency, string> = {
+    DAILY: t('recurrenceUi.frequencies.DAILY'),
+    WEEKLY: t('recurrenceUi.frequencies.WEEKLY'),
+    MONTHLY: t('recurrenceUi.frequencies.MONTHLY'),
+    CUSTOM: t('recurrenceUi.frequencies.CUSTOM'),
+  };
+  const statusLabels: Record<Trip['status'], string> = {
+    planned: t('tripUi.statuses.planned'),
+    confirmed: t('tripUi.statuses.confirmed'),
+    in_progress: t('tripUi.statuses.in_progress'),
+    completed: t('tripUi.statuses.completed'),
+    cancelled: t('tripUi.statuses.cancelled'),
+  };
   const router = useRouter();
   const { user, loading } = useSession();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -317,7 +333,10 @@ export default function RecurrencesScreen() {
     try {
       return { dates: generateOccurrenceDates(recurrenceRule), error: '' };
     } catch (cause) {
-      return { dates: [], error: cause instanceof Error ? cause.message : 'כלל החזרה אינו תקין' };
+      return {
+        dates: [],
+        error: cause instanceof Error ? cause.message : t('recurrenceUi.errors.invalidRule'),
+      };
     }
   }, [recurrenceRule]);
   const activeCustomers = customers.filter((customer) => customer.isActive);
@@ -347,18 +366,18 @@ export default function RecurrencesScreen() {
 
   const makeTemplate = () => {
     if (!selectedCustomer || (!selectedCustomer.isActive && !editingSeries))
-      throw new Error('יש לבחור לקוח פעיל');
-    if (!title.trim()) throw new Error('יש להזין כותרת לנסיעה');
+      throw new Error(t('homeUi.validation.customer'));
+    if (!title.trim()) throw new Error(t('recurrenceUi.validation.title'));
     if (
       Number(price) < 0 ||
       !Number.isFinite(Number(price)) ||
       Number(cost) < 0 ||
       !Number.isFinite(Number(cost))
     ) {
-      throw new Error('יש לבדוק את הסכומים');
+      throw new Error(t('recurrenceUi.errors.checkAmounts'));
     }
     if (!Number.isSafeInteger(moneyToAgorot(price)) || !Number.isSafeInteger(moneyToAgorot(cost))) {
-      throw new Error('הסכומים חורגים מהמגבלה המותרת');
+      throw new Error(t('recurrenceUi.errors.amountLimit'));
     }
     const driver = drivers.find((item) => item.id === driverId);
     const vehicle = vehicles.find((item) => item.id === vehicleId);
@@ -366,22 +385,22 @@ export default function RecurrencesScreen() {
       editingOccurrence?.driverId === driverId && editingOccurrence?.vehicleId === vehicleId;
     if (!assignmentUnchanged) {
       if (driverId && (!driver || driver.status !== 'ACTIVE'))
-        throw new Error('לא ניתן לשבץ נהג שאינו פעיל');
+        throw new Error(t('homeUi.errors.driverInactive'));
       if (
         vehicleId &&
         (!vehicle || vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')
       ) {
-        throw new Error('לא ניתן לשבץ רכב שאינו זמין');
+        throw new Error(t('homeUi.errors.vehicleNotAvailable'));
       }
       if (
         vehicle &&
         (vehicle.status === 'IN_USE' || vehicle.currentDriverId) &&
         vehicle.currentDriverId !== driverId
       ) {
-        throw new Error('הרכב מוחזק כעת בידי נהג אחר');
+        throw new Error(t('homeUi.errors.vehicleHeldByOther'));
       }
       if (driver?.currentAssignmentId && vehicleId && vehicle?.currentDriverId !== driver.id) {
-        throw new Error('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
+        throw new Error(t('homeUi.errors.driverHoldsOtherVehicle'));
       }
     }
 
@@ -411,9 +430,9 @@ export default function RecurrencesScreen() {
   const makeSeriesInput = (): CreateTripSeriesInput => {
     const template = makeTemplate();
     if (!previewResult.dates.length || previewResult.error)
-      throw new Error(previewResult.error || 'לא נוצרו מופעים לתאריכים שנבחרו');
+      throw new Error(previewResult.error || t('recurrenceUi.errors.noOccurrencesGenerated'));
     if (!parseJerusalemDateTime(startDate, startTime))
-      throw new Error('יש להזין תאריך ושעת התחלה תקינים');
+      throw new Error(t('recurrenceUi.errors.validStartDateTime'));
     return {
       ...recurrenceRule,
       weekdays: frequency === 'WEEKLY' || frequency === 'CUSTOM' ? selectedWeekdays : [],
@@ -452,13 +471,13 @@ export default function RecurrencesScreen() {
   const previewConflicts = async (input: CreateTripSeriesInput, id: string) => {
     const from = parseJerusalemDateTime(input.startDate, '00:00');
     const lastMinute = parseJerusalemDateTime(input.endDate, '23:59');
-    if (!from || !lastMinute) throw new Error('תאריכי הסדרה אינם תקינים');
+    if (!from || !lastMinute) throw new Error(t('recurrenceUi.errors.invalidSeriesDates'));
     const existingTrips = await getTripsBetween(from, new Date(lastMinute.getTime() + 60_000));
     const known: Trip[] = [...existingTrips];
     const found = new Map<string, TripAssignmentConflict>();
     for (const date of previewResult.dates) {
       const occurrenceStart = parseJerusalemDateTime(date, input.localStartTime);
-      if (!occurrenceStart) throw new Error(`שעת הנסיעה אינה תקינה בתאריך ${date}`);
+      if (!occurrenceStart) throw new Error(t('recurrenceUi.errors.invalidTimeOnDate', { date }));
       const occurrenceKey = `${id}__${date}`;
       const candidate: Trip = {
         id: occurrenceKey,
@@ -512,7 +531,7 @@ export default function RecurrencesScreen() {
       await materializeTripSeries(series, allowConflicts, existingTrips);
       setFormOpen(false);
       resetForm();
-      setNotice(`נוצרו ${previewResult.dates.length} מופעי נסיעה`);
+      setNotice(t('recurrenceUi.notices.createdCount', { count: previewResult.dates.length }));
       setPendingConflictSeriesId(null);
     } catch (cause) {
       if (cause instanceof TripSeriesMaterializationError) {
@@ -520,13 +539,16 @@ export default function RecurrencesScreen() {
           setConflictConfirmationRequired(true);
           setPendingConflictSeriesId(cause.seriesId);
           setError(
-            `נשמרו או נמצאו ${cause.processedCount} מופעים לפני חפיפה בתאריך ${cause.failedDate}. אפשר לאשר ולהמשיך.`,
+            t('recurrenceUi.errors.conflictAfterCreated', {
+              count: cause.processedCount,
+              date: cause.failedDate,
+            }),
           );
         } else {
           setError(cause.originalError?.message ?? cause.message);
         }
       } else {
-        setError(cause instanceof Error ? cause.message : 'יצירת הסדרה נכשלה');
+        setError(cause instanceof Error ? cause.message : t('recurrenceUi.errors.createFailed'));
       }
     } finally {
       setSaving(false);
@@ -543,20 +565,23 @@ export default function RecurrencesScreen() {
     setError('');
     try {
       const processed = await materializeTripSeries(series, allowConflicts);
-      setNotice(`הושלמה בדיקת ${processed} מופעים בסדרה`);
+      setNotice(t('recurrenceUi.notices.checkedCount', { count: processed }));
       setPendingConflictSeriesId(null);
     } catch (cause) {
       if (cause instanceof TripSeriesMaterializationError) {
         if (cause.conflict) {
           setPendingConflictSeriesId(series.id);
           setError(
-            `נשמרו או נבדקו ${cause.processedCount} מופעים; נמצאה חפיפה בתאריך ${cause.failedDate}.`,
+            t('recurrenceUi.errors.conflictDuringBackfill', {
+              count: cause.processedCount,
+              date: cause.failedDate,
+            }),
           );
         } else {
           setError(cause.originalError?.message ?? cause.message);
         }
       } else {
-        setError(cause instanceof Error ? cause.message : 'השלמת המופעים נכשלה');
+        setError(cause instanceof Error ? cause.message : t('recurrenceUi.errors.backfillFailed'));
       }
     } finally {
       setSavingSeriesId(null);
@@ -568,9 +593,15 @@ export default function RecurrencesScreen() {
     setError('');
     try {
       await setTripSeriesActive(series.id, !series.isActive);
-      setNotice(series.isActive ? 'הסדרה הושבתה; הנסיעות שכבר נוצרו נשארו ביומן' : 'הסדרה הופעלה');
+      setNotice(
+        series.isActive
+          ? t('recurrenceUi.notices.seriesDeactivated')
+          : t('recurrenceUi.notices.seriesActivated'),
+      );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'עדכון הסדרה נכשל');
+      setError(
+        cause instanceof Error ? cause.message : t('recurrenceUi.errors.updateSeriesFailed'),
+      );
     } finally {
       setSavingSeriesId(null);
     }
@@ -588,7 +619,9 @@ export default function RecurrencesScreen() {
     try {
       setSeriesOccurrences(await getTripsForSeries(series.id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'טעינת מופעי הסדרה נכשלה');
+      setError(
+        cause instanceof Error ? cause.message : t('recurrenceUi.errors.loadOccurrencesFailed'),
+      );
     } finally {
       setLoadingOccurrences(false);
     }
@@ -600,7 +633,7 @@ export default function RecurrencesScreen() {
     setError('');
     try {
       if (editScope !== 'ENTIRE_SERIES' && !parseJerusalemDateTime(scopeDate, '00:00')) {
-        throw new Error('יש לבחור תאריך תחולה תקין');
+        throw new Error(t('recurrenceUi.errors.validEffectiveDate'));
       }
       const updatedCount = await updateTripSeriesOccurrences(
         editingSeries,
@@ -618,18 +651,20 @@ export default function RecurrencesScreen() {
       setFormOpen(false);
       resetForm();
       setConflictConfirmationRequired(false);
-      setNotice(`עודכנו ${updatedCount} מופעים בהתאם להיקף שנבחר`);
+      setNotice(t('recurrenceUi.notices.updatedCount', { count: updatedCount }));
     } catch (cause) {
       if (cause instanceof TripSeriesUpdateError) {
         if (cause.conflicts.length) {
           setConflicts(cause.conflicts);
           setConflictConfirmationRequired(true);
-          setError(`נמצאה חפיפה לאחר עדכון ${cause.updatedCount} מופעים. יש לאשר כדי להמשיך.`);
+          setError(t('recurrenceUi.errors.conflictAfterUpdated', { count: cause.updatedCount }));
         } else {
           setError(cause.originalError?.message ?? cause.message);
         }
       } else {
-        setError(cause instanceof Error ? cause.message : 'עדכון המופעים נכשל');
+        setError(
+          cause instanceof Error ? cause.message : t('recurrenceUi.errors.updateOccurrencesFailed'),
+        );
       }
     } finally {
       setSaving(false);
@@ -655,7 +690,7 @@ export default function RecurrencesScreen() {
       if (cancelTarget.trip) {
         await updateTripStatus(cancelTarget.trip.id, 'cancelled', seriesOccurrences, values.reason);
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
-        setNotice('המופע בוטל ונשמרה סיבת הביטול');
+        setNotice(t('recurrenceUi.notices.occurrenceCancelled'));
       } else {
         const count = await cancelFutureTripSeriesOccurrences(
           cancelTarget.series.id,
@@ -663,15 +698,22 @@ export default function RecurrencesScreen() {
           seriesOccurrences,
         );
         setSeriesOccurrences(await getTripsForSeries(cancelTarget.series.id));
-        setNotice(`הסדרה נעצרה; בוטלו ${count} נסיעות עתידיות`);
+        setNotice(t('recurrenceUi.notices.seriesStopped', { count }));
       }
       setCancelTarget(null);
       resetCancellationForm({ reason: '' });
     } catch (cause) {
       if (cause instanceof TripSeriesCancellationError) {
-        setError(`בוטלו ${cause.cancelledCount} נסיעות לפני שגיאה: ${cause.originalError.message}`);
+        setError(
+          t('recurrenceUi.errors.cancelledBeforeError', {
+            count: cause.cancelledCount,
+            message: cause.originalError.message,
+          }),
+        );
       } else {
-        setError(cause instanceof Error ? cause.message : 'ביטול הסדרה נכשל');
+        setError(
+          cause instanceof Error ? cause.message : t('recurrenceUi.errors.cancelSeriesFailed'),
+        );
       }
     } finally {
       setCancelling(false);
@@ -684,7 +726,7 @@ export default function RecurrencesScreen() {
     return (
       <YStack flex={1} alignItems="center" justifyContent="center">
         <Paragraph>
-          {!firebaseConfigured ? 'יש להגדיר את פרטי Firebase בקובץ ‎.env‎.' : 'טוען…'}
+          {!firebaseConfigured ? t('tripUi.firebaseMissing') : t('tripUi.loading')}
         </Paragraph>
       </YStack>
     );
@@ -692,20 +734,23 @@ export default function RecurrencesScreen() {
 
   return (
     <YStack flex={1} backgroundColor="$gray1">
-      <PageHeader title="נסיעות חוזרות" description="ניהול סדרות נסיעה ותזמון מופעים" />
+      <PageHeader
+        title={t('recurrenceUi.pageTitle')}
+        description={t('recurrenceUi.pageDescription')}
+      />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={920} gap="$4">
           <Card elevate padding="$4" gap="$3">
             <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
-              <H2>סדרות נסיעה</H2>
+              <H2>{t('recurrenceUi.seriesTitle')}</H2>
               <Button theme="blue" disabled={saving} onPress={openNewSeries}>
-                ＋ סדרה חדשה
+                {t('recurrenceUi.newSeries')}
               </Button>
             </XStack>
             {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
             {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
             {seriesList.length === 0 ? (
-              <Paragraph color="$gray10">אין סדרות נסיעה</Paragraph>
+              <Paragraph color="$gray10">{t('recurrenceUi.noSeries')}</Paragraph>
             ) : (
               seriesList.map((series) => (
                 <YStack
@@ -726,11 +771,11 @@ export default function RecurrencesScreen() {
                         {series.template.title} ·{' '}
                         {customers.find((item) => item.id === series.template.customerId)?.name ??
                           series.template.customerName ??
-                          'לקוח לא ידוע'}
+                          t('tripUi.unknownCustomer')}
                       </Paragraph>
                       <Paragraph color="$gray10">
                         {frequencyLabels[series.frequency]} · {series.startDate}–{series.endDate} ·{' '}
-                        {series.isActive ? 'פעילה' : 'מושבתת'}
+                        {series.isActive ? t('recurrenceUi.active') : t('recurrenceUi.inactive')}
                       </Paragraph>
                     </YStack>
                     {series.isActive ? (
@@ -739,7 +784,7 @@ export default function RecurrencesScreen() {
                         disabled={savingSeriesId === series.id}
                         onPress={() => resumeMaterialization(series)}
                       >
-                        השלמת מופעים חסרים
+                        {t('recurrenceUi.backfillMissing')}
                       </Button>
                     ) : null}
                     <Button
@@ -747,13 +792,19 @@ export default function RecurrencesScreen() {
                       disabled={savingSeriesId === series.id}
                       onPress={() => toggleSeriesActive(series)}
                     >
-                      {series.isActive ? 'השבתת סדרה' : 'הפעלת סדרה'}
+                      {series.isActive
+                        ? t('recurrenceUi.deactivateSeries')
+                        : t('recurrenceUi.activateSeries')}
                     </Button>
                     <Button size="$2" onPress={() => toggleOccurrences(series)}>
-                      {expandedSeriesId === series.id ? 'הסתרת מופעים' : 'הצגת מופעים'}
+                      {expandedSeriesId === series.id
+                        ? t('recurrenceUi.hideOccurrences')
+                        : t('recurrenceUi.showOccurrences')}
                     </Button>
                     <Button size="$2" theme="red" onPress={() => openCancellation(series)}>
-                      {series.isActive ? 'ביטול הסדרה והעתידיים' : 'המשך ביטול נסיעות עתידיות'}
+                      {series.isActive
+                        ? t('recurrenceUi.cancelSeriesAndFuture')
+                        : t('recurrenceUi.continueCancelFuture')}
                     </Button>
                   </XStack>
                   {pendingConflictSeriesId === series.id ? (
@@ -762,14 +813,14 @@ export default function RecurrencesScreen() {
                       disabled={savingSeriesId === series.id}
                       onPress={() => resumeMaterialization(series, true)}
                     >
-                      אישור חפיפות והמשך
+                      {t('recurrenceUi.confirmConflictsContinue')}
                     </Button>
                   ) : null}
                   {expandedSeriesId === series.id ? (
                     loadingOccurrences ? (
-                      <Paragraph>טוען מופעים…</Paragraph>
+                      <Paragraph>{t('recurrenceUi.loadingOccurrences')}</Paragraph>
                     ) : seriesOccurrences.length === 0 ? (
-                      <Paragraph color="$gray10">עדיין לא נוצרו מופעים</Paragraph>
+                      <Paragraph color="$gray10">{t('recurrenceUi.noOccurrencesYet')}</Paragraph>
                     ) : (
                       seriesOccurrences.map((trip) => (
                         <XStack
@@ -788,7 +839,9 @@ export default function RecurrencesScreen() {
                             </Paragraph>
                             {trip.cancellationReason ? (
                               <Paragraph color="$gray10">
-                                סיבת ביטול: {trip.cancellationReason}
+                                {t('tripUi.cancellationReason', {
+                                  reason: trip.cancellationReason,
+                                })}
                               </Paragraph>
                             ) : null}
                           </YStack>
@@ -797,7 +850,7 @@ export default function RecurrencesScreen() {
                             disabled={trip.status === 'completed' || trip.status === 'cancelled'}
                             onPress={() => openEditOccurrence(series, trip)}
                           >
-                            עריכה
+                            {t('fleetUi.actions.edit')}
                           </Button>
                           {trip.status !== 'completed' && trip.status !== 'cancelled' ? (
                             <Button
@@ -805,7 +858,7 @@ export default function RecurrencesScreen() {
                               theme="red"
                               onPress={() => openCancellation(series, trip)}
                             >
-                              ביטול מופע
+                              {t('recurrenceUi.cancelOccurrence')}
                             </Button>
                           ) : null}
                         </XStack>
@@ -820,7 +873,11 @@ export default function RecurrencesScreen() {
           {formOpen ? (
             <Card elevate padding="$4" gap="$3">
               <XStack justifyContent="space-between" alignItems="center">
-                <H2>{editingOccurrence ? 'עריכת מופע בסדרה' : 'סדרה חדשה'}</H2>
+                <H2>
+                  {editingOccurrence
+                    ? t('recurrenceUi.editOccurrenceTitle')
+                    : t('recurrenceUi.newSeries').replace('＋ ', '')}
+                </H2>
                 <Button
                   chromeless
                   disabled={saving}
@@ -829,18 +886,20 @@ export default function RecurrencesScreen() {
                     resetForm();
                   }}
                 >
-                  סגירה
+                  {t('tripUi.close')}
                 </Button>
               </XStack>
-              <Paragraph>לקוח</Paragraph>
-              <RtlInput
+              <Paragraph>{t('homeUi.form.customerLabel')}</Paragraph>
+              <Input
                 value={customerSearch}
                 onChangeText={setCustomerSearch}
-                placeholder="חיפוש לקוח"
+                placeholder={t('homeUi.form.searchCustomerPlaceholder')}
                 errorMessage={recurrenceErrors.customerId?.message}
               />
               {selectedCustomer ? (
-                <Paragraph color="$gray10">נבחר: {selectedCustomer.name}</Paragraph>
+                <Paragraph color="$gray10">
+                  {t('recurrenceUi.selectedCustomer', { name: selectedCustomer.name })}
+                </Paragraph>
               ) : null}
               {customerSearch.trim().length >= 2
                 ? selectableCustomers
@@ -861,15 +920,15 @@ export default function RecurrencesScreen() {
                       </Button>
                     ))
                 : null}
-              <RtlInput
+              <Input
                 value={title}
                 onChangeText={setTitle}
-                placeholder="כותרת הנסיעה"
+                placeholder={t('recurrenceUi.titlePlaceholder')}
                 errorMessage={recurrenceErrors.title?.message}
               />
               {editingOccurrence ? (
                 <YStack gap="$2" padding="$3" backgroundColor="$gray2">
-                  <Paragraph fontWeight="700">היקף העדכון</Paragraph>
+                  <Paragraph fontWeight="700">{t('recurrenceUi.updateScope')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {editScopeOptions.map((option) => (
                       <Button
@@ -882,21 +941,21 @@ export default function RecurrencesScreen() {
                           setConflictConfirmationRequired(false);
                         }}
                       >
-                        {option.label}
+                        {t(option.label)}
                       </Button>
                     ))}
                   </XStack>
                   {editScope !== 'ENTIRE_SERIES' ? (
                     <YStack>
-                      <Paragraph>תחילת ההחלה</Paragraph>
-                      <RtlInput value={scopeDate} disabled placeholder="YYYY-MM-DD" />
+                      <Paragraph>{t('recurrenceUi.effectiveFrom')}</Paragraph>
+                      <Input value={scopeDate} disabled placeholder="YYYY-MM-DD" />
                     </YStack>
                   ) : null}
-                  <Paragraph>מופעים שהושלמו או בוטלו לא ישתנו.</Paragraph>
+                  <Paragraph>{t('recurrenceUi.completedCancelledUntouched')}</Paragraph>
                 </YStack>
               ) : (
                 <>
-                  <Paragraph>תדירות</Paragraph>
+                  <Paragraph>{t('recurrenceUi.frequency')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {frequencies.map((value) => (
                       <Button
@@ -909,16 +968,16 @@ export default function RecurrencesScreen() {
                       </Button>
                     ))}
                   </XStack>
-                  <RtlInput
+                  <Input
                     value={interval}
                     onChangeText={setInterval}
-                    placeholder="כל כמה ימים או שבועות"
+                    placeholder={t('recurrenceUi.intervalPlaceholder')}
                     keyboardType="number-pad"
                     errorMessage={recurrenceErrors.interval?.message}
                   />
                   {frequency === 'WEEKLY' || frequency === 'CUSTOM' ? (
                     <YStack gap="$2">
-                      <Paragraph>ימי פעילות (ראשון עד שבת)</Paragraph>
+                      <Paragraph>{t('recurrenceUi.activeDays')}</Paragraph>
                       <XStack flexWrap="wrap" gap="$2">
                         {weekdays.map((label, index) => (
                           <Button
@@ -959,7 +1018,7 @@ export default function RecurrencesScreen() {
               <XStack gap="$2">
                 <YStack flex={1}>
                   <DateTimeField
-                    label="משעה"
+                    label={t('recurrenceUi.fromTime')}
                     date={startDate}
                     time={startTime}
                     mode="time"
@@ -969,7 +1028,7 @@ export default function RecurrencesScreen() {
                 </YStack>
                 <YStack flex={1}>
                   <DateTimeField
-                    label="עד שעה"
+                    label={t('recurrenceUi.toTime')}
                     date={startDate}
                     time={endTime}
                     mode="time"
@@ -980,7 +1039,7 @@ export default function RecurrencesScreen() {
               </XStack>
               <XStack flexWrap="wrap" gap="$2">
                 <YStack flex={1} minWidth={220}>
-                  <Paragraph>רכב</Paragraph>
+                  <Paragraph>{t('recurrenceUi.vehicle')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {vehicles.map((vehicle) => (
                       <Button
@@ -998,7 +1057,7 @@ export default function RecurrencesScreen() {
                   </XStack>
                 </YStack>
                 <YStack flex={1} minWidth={220}>
-                  <Paragraph>נהג</Paragraph>
+                  <Paragraph>{t('recurrenceUi.driver')}</Paragraph>
                   <XStack flexWrap="wrap" gap="$2">
                     {drivers
                       .filter((driver) => driver.status === 'ACTIVE')
@@ -1017,8 +1076,8 @@ export default function RecurrencesScreen() {
               </XStack>
               <XStack gap="$2">
                 <YStack flex={1}>
-                  <Paragraph>מחיר לפני מע״מ (₪)</Paragraph>
-                  <RtlInput
+                  <Paragraph>{t('homeUi.form.priceBeforeVat')}</Paragraph>
+                  <Input
                     value={price}
                     onChangeText={setPrice}
                     keyboardType="decimal-pad"
@@ -1027,8 +1086,8 @@ export default function RecurrencesScreen() {
                   />
                 </YStack>
                 <YStack flex={1}>
-                  <Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph>
-                  <RtlInput
+                  <Paragraph>{t('homeUi.form.driverCostBeforeVat')}</Paragraph>
+                  <Input
                     value={cost}
                     onChangeText={setCost}
                     keyboardType="decimal-pad"
@@ -1037,24 +1096,32 @@ export default function RecurrencesScreen() {
                   />
                 </YStack>
               </XStack>
-              <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא (לא חובה)" />
-              <RtlInput
+              <Input
+                value={origin}
+                onChangeText={setOrigin}
+                placeholder={t('recurrenceUi.originOptional')}
+              />
+              <Input
                 value={destination}
                 onChangeText={setDestination}
-                placeholder="יעד (לא חובה)"
+                placeholder={t('recurrenceUi.destinationOptional')}
               />
-              <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות (לא חובה)" />
+              <Input
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('recurrenceUi.notesOptional')}
+              />
               {!editingOccurrence ? (
                 <YStack padding="$3" gap="$2" backgroundColor="$gray2">
                   <Button
                     size="$3"
                     theme="alt1"
                     onPress={() => setPreviewOpen((open) => !open)}
-                    accessibilityLabel="תצוגה מקדימה"
+                    accessibilityLabel={t('recurrenceUi.previewLabel')}
                   >
                     {previewOpen
-                      ? 'הסתרת תצוגה מקדימה'
-                      : `תצוגה מקדימה · ${previewResult.dates.length} נסיעות`}
+                      ? t('recurrenceUi.hidePreview')
+                      : t('recurrenceUi.previewCount', { count: previewResult.dates.length })}
                   </Button>
                   {previewOpen ? (
                     <YStack gap="$2">
@@ -1068,11 +1135,13 @@ export default function RecurrencesScreen() {
                       ))}
                       {previewResult.dates.length > 8 ? (
                         <Paragraph color="$gray10">
-                          ועוד {previewResult.dates.length - 8} תאריכים
+                          {t('recurrenceUi.moreDates', { count: previewResult.dates.length - 8 })}
                         </Paragraph>
                       ) : null}
                       {!previewResult.error && previewResult.dates.length === 0 ? (
-                        <Paragraph color="$gray10">אין מופעים להצגה</Paragraph>
+                        <Paragraph color="$gray10">
+                          {t('recurrenceUi.noOccurrencesToDisplay')}
+                        </Paragraph>
                       ) : null}
                     </YStack>
                   ) : null}
@@ -1080,17 +1149,15 @@ export default function RecurrencesScreen() {
               ) : null}
               {conflictConfirmationRequired ? (
                 <YStack padding="$3" gap="$2" backgroundColor="#fff4d6">
-                  <Paragraph fontWeight="700">נמצאו חפיפות בשיבוץ</Paragraph>
+                  <Paragraph fontWeight="700">{t('recurrenceUi.conflictsFound')}</Paragraph>
                   {conflicts.map(({ trip, vehicleConflict, driverConflict }) => (
                     <Paragraph key={trip.id}>
-                      {trip.title}: {vehicleConflict ? 'הרכב משובץ' : ''}
-                      {vehicleConflict && driverConflict ? ' וגם ' : ''}
-                      {driverConflict ? 'הנהג משובץ' : ''}
+                      {trip.title}: {vehicleConflict ? t('homeUi.form.vehicleAssigned') : ''}
+                      {vehicleConflict && driverConflict ? t('homeUi.form.andConnector') : ''}
+                      {driverConflict ? t('homeUi.form.driverAssigned') : ''}
                     </Paragraph>
                   ))}
-                  <Paragraph>
-                    חלק מהמופעים עשויים כבר להישמר. אישור ימשיך את יצירת המופעים החסרים.
-                  </Paragraph>
+                  <Paragraph>{t('recurrenceUi.partialSaveHint')}</Paragraph>
                   <Button
                     theme="blue"
                     onPress={() =>
@@ -1098,7 +1165,7 @@ export default function RecurrencesScreen() {
                     }
                     disabled={saving}
                   >
-                    אישור חפיפות והמשך
+                    {t('recurrenceUi.confirmConflictsContinue')}
                   </Button>
                 </YStack>
               ) : null}
@@ -1111,7 +1178,11 @@ export default function RecurrencesScreen() {
                   }
                   disabled={saving || (!editingOccurrence && !previewResult.dates.length)}
                 >
-                  {saving ? 'שומר…' : editingOccurrence ? 'שמירת העדכון' : 'אישור ויצירת מופעים'}
+                  {saving
+                    ? t('fleetUi.actions.saving')
+                    : editingOccurrence
+                      ? t('recurrenceUi.saveUpdate')
+                      : t('recurrenceUi.confirmAndCreate')}
                 </Button>
                 <Button
                   disabled={saving}
@@ -1120,7 +1191,7 @@ export default function RecurrencesScreen() {
                     resetForm();
                   }}
                 >
-                  ביטול
+                  {t('tripUi.cancel')}
                 </Button>
               </XStack>
             </Card>
@@ -1143,22 +1214,24 @@ export default function RecurrencesScreen() {
           padding="$3"
         >
           <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
-            <H2>{cancelTarget?.trip ? 'ביטול מופע' : 'ביטול סדרה ונסיעות עתידיות'}</H2>
+            <H2>
+              {cancelTarget?.trip
+                ? t('recurrenceUi.cancelOccurrence')
+                : t('recurrenceUi.cancelSeriesTitle')}
+            </H2>
             <Paragraph>
               {cancelTarget?.trip?.title ?? cancelTarget?.series.template.title}
             </Paragraph>
-            <Paragraph>
-              הנסיעות שכבר בוטלו או הושלמו יישארו בהיסטוריה. תשלומים קיימים לא יימחקו.
-            </Paragraph>
-            <RtlInput
+            <Paragraph>{t('recurrenceUi.cancelSeriesHint')}</Paragraph>
+            <Input
               value={cancelReason}
               onChangeText={setCancelReason}
-              placeholder="סיבת הביטול (חובה)"
+              placeholder={t('recurrenceUi.cancellationReasonPlaceholder')}
               errorMessage={cancellationErrors.reason?.message}
             />
             <XStack gap="$2">
               <Button theme="red" disabled={cancelling} onPress={confirmCancellation}>
-                {cancelling ? 'מבטל…' : 'אישור ביטול'}
+                {cancelling ? t('recurrenceUi.cancelling') : t('recurrenceUi.confirmCancel')}
               </Button>
               <Button
                 disabled={cancelling}
@@ -1167,7 +1240,7 @@ export default function RecurrencesScreen() {
                   setCancelReason('');
                 }}
               >
-                חזרה
+                {t('recurrenceUi.back')}
               </Button>
             </XStack>
           </Card>

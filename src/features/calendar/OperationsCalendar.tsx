@@ -1,5 +1,5 @@
 import { Button } from '../../ui/Button';
-import { Card, Input, Paragraph, XStack, YStack } from 'tamagui';
+import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Calendar, type ICalendarEventBase } from 'react-native-big-calendar';
 import { CalendarLegend } from './CalendarLegend';
@@ -9,26 +9,13 @@ import type { IsraelDayMarker } from './israelCalendar';
 import type { Trip, TripStatus } from './trip';
 import type { CalendarView } from './calendarViews';
 import { appTheme } from '../../ui/theme';
-import { RtlInput } from '../../ui/RtlInput';
+import { Input } from '../../ui/Input';
+import { useTranslation } from 'react-i18next';
 
 type StatusFilter = TripStatus | 'all';
 
-const statusLabels: Record<TripStatus, string> = {
-  planned: 'מתוכננת',
-  confirmed: 'מאושרת',
-  in_progress: 'בביצוע',
-  completed: 'הושלמה',
-  cancelled: 'בוטלה',
-};
-
-const viewLabels: Record<CalendarView, string> = {
-  day: 'יום',
-  week: 'שבוע',
-  month: 'חודש',
-};
-
-const dateLabel = (key: string) =>
-  new Date(`${key}T12:00:00.000Z`).toLocaleDateString('he-IL', {
+const dateLabel = (key: string, locale: string) =>
+  new Date(`${key}T12:00:00.000Z`).toLocaleDateString(locale, {
     timeZone: 'Asia/Jerusalem',
     weekday: 'long',
     day: 'numeric',
@@ -36,8 +23,8 @@ const dateLabel = (key: string) =>
     year: 'numeric',
   });
 
-const monthLabel = (key: string) =>
-  new Date(`${key.slice(0, 7)}-01T12:00:00.000Z`).toLocaleDateString('he-IL', {
+const monthLabel = (key: string, locale: string) =>
+  new Date(`${key.slice(0, 7)}-01T12:00:00.000Z`).toLocaleDateString(locale, {
     timeZone: 'Asia/Jerusalem',
     month: 'long',
     year: 'numeric',
@@ -123,13 +110,27 @@ export function OperationsCalendar({
   onDriverFilterChange,
   onVehicleFilterChange,
 }: OperationsCalendarProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
+  const statusLabels: Record<TripStatus, string> = {
+    planned: t('common.statusPlanned'),
+    confirmed: t('common.statusConfirmed'),
+    in_progress: t('common.statusInProgress'),
+    completed: t('common.statusCompleted'),
+    cancelled: t('common.statusCancelled'),
+  };
+  const viewLabels: Record<CalendarView, string> = {
+    day: t('common.day'),
+    week: t('common.week'),
+    month: t('common.month'),
+  };
   const { width } = useWindowDimensions();
   const periodLabel =
     view === 'month'
-      ? monthLabel(selectedDateKey)
+      ? monthLabel(selectedDateKey, locale)
       : view === 'day'
-        ? dateLabel(selectedDateKey)
-        : `${dateLabel(visibleDates[0])} – ${dateLabel(visibleDates[visibleDates.length - 1])}`;
+        ? dateLabel(selectedDateKey, locale)
+        : `${dateLabel(visibleDates[0], locale)} – ${dateLabel(visibleDates[visibleDates.length - 1], locale)}`;
   const statusOptions: StatusFilter[] = [
     'all',
     'planned',
@@ -163,16 +164,24 @@ export function OperationsCalendar({
         direction="rtl"
       >
         <Button onPress={() => onShift(-1)}>
-          {view === 'month' ? 'החודש הקודם' : view === 'week' ? 'השבוע הקודם' : 'היום הקודם'}
+          {view === 'month'
+            ? t('common.previousMonthLabel')
+            : view === 'week'
+              ? t('common.previousWeek')
+              : t('common.previousDay')}
         </Button>
         <YStack alignItems="center" gap="$1">
           <Paragraph fontWeight="700">{periodLabel}</Paragraph>
           <Button size="$2" chromeless onPress={onToday}>
-            היום
+            {t('common.today')}
           </Button>
         </YStack>
         <Button onPress={() => onShift(1)}>
-          {view === 'month' ? 'החודש הבא' : view === 'week' ? 'השבוע הבא' : 'היום הבא'}
+          {view === 'month'
+            ? t('common.nextMonthLabel')
+            : view === 'week'
+              ? t('common.nextWeek')
+              : t('common.nextDay')}
         </Button>
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
@@ -188,26 +197,26 @@ export function OperationsCalendar({
         ))}
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
-        <RtlInput
+        <Input
           flex={1}
           minWidth={160}
           value={customerFilter}
           onChangeText={onCustomerFilterChange}
-          placeholder="סינון לפי לקוח"
+          placeholder={t('common.filterCustomer')}
         />
-        <RtlInput
+        <Input
           flex={1}
           minWidth={160}
           value={driverFilter}
           onChangeText={onDriverFilterChange}
-          placeholder="סינון לפי נהג"
+          placeholder={t('common.filterDriver')}
         />
-        <RtlInput
+        <Input
           flex={1}
           minWidth={160}
           value={vehicleFilter}
           onChangeText={onVehicleFilterChange}
-          placeholder="סינון לפי רכב"
+          placeholder={t('common.filterVehicle')}
         />
       </XStack>
       <XStack flexWrap="wrap" gap="$2" direction="rtl">
@@ -218,7 +227,7 @@ export function OperationsCalendar({
             theme={statusFilter === value ? 'blue' : 'alt1'}
             onPress={() => onStatusFilterChange(value)}
           >
-            {value === 'all' ? 'כל הסטטוסים' : statusLabels[value]}
+            {value === 'all' ? t('common.allStatuses') : statusLabels[value]}
           </Button>
         ))}
       </XStack>
@@ -226,14 +235,15 @@ export function OperationsCalendar({
       {view !== 'month' ? (
         <YStack gap="$2">
           <Paragraph fontWeight="700">
-            {view === 'day' ? 'נסיעות ביום זה' : 'נסיעות השבוע'}
+            {view === 'day' ? t('common.tripsToday') : t('common.tripsThisWeek')}
           </Paragraph>
           {loading ? (
-            <Paragraph>טוען נסיעות…</Paragraph>
+            <Paragraph>{t('common.loadingTrips')}</Paragraph>
           ) : visibleTrips.length ? (
             visibleTrips.map(({ dateKey, trip }, index) => {
               const timeRange = `${timeLabel.format(trip.startAt)}–${timeLabel.format(trip.endAt)}`;
-              const label = view === 'week' ? `${dateLabel(dateKey)} · ${timeRange}` : timeRange;
+              const label =
+                view === 'week' ? `${dateLabel(dateKey, locale)} · ${timeRange}` : timeRange;
               return (
                 <Pressable
                   key={`${dateKey}-${index}`}
@@ -270,7 +280,9 @@ export function OperationsCalendar({
                         {label}
                       </Text>
                       <Text style={{ color: appTheme.color.muted, textAlign: 'right' }}>
-                        {customerNames.get(trip.customerId) ?? trip.customerName ?? 'לקוח לא ידוע'}{' '}
+                        {customerNames.get(trip.customerId) ??
+                          trip.customerName ??
+                          t('common.unknownCustomer')}{' '}
                         · {statusLabels[trip.status]}
                       </Text>
                     </YStack>
@@ -279,7 +291,7 @@ export function OperationsCalendar({
               );
             })
           ) : (
-            <Paragraph>{error || 'אין נסיעות בתקופה שנבחרה'}</Paragraph>
+            <Paragraph>{error || t('common.noTripsInPeriod')}</Paragraph>
           )}
         </YStack>
       ) : null}
@@ -310,7 +322,7 @@ export function OperationsCalendar({
           minHour={0}
           maxHour={23}
           hourRowHeight={64}
-          moreLabel="+ עוד {moreCount}"
+          moreLabel={`+ ${t('common.more')} {moreCount}`}
           calendarContainerStyle={{ backgroundColor: appTheme.color.surface }}
           headerContainerStyle={{
             backgroundColor: appTheme.color.surface,
@@ -381,7 +393,7 @@ export function OperationsCalendar({
                 </Text>
                 {marker?.isShabbat ? (
                   <Text numberOfLines={1} style={{ color: appTheme.color.gray9, fontSize: 10 }}>
-                    שבת
+                    {t('common.shabbat')}
                   </Text>
                 ) : null}
                 {marker?.holidayNames.slice(0, 1).map((holiday) => (
@@ -394,7 +406,9 @@ export function OperationsCalendar({
                   </Text>
                 ))}
                 {count > 0 ? (
-                  <Text style={{ color: appTheme.color.accent, fontSize: 11 }}>{count} נסיעות</Text>
+                  <Text style={{ color: appTheme.color.accent, fontSize: 11 }}>
+                    {t('common.tripsCount', { count })}
+                  </Text>
                 ) : null}
               </Pressable>
             );
@@ -403,7 +417,7 @@ export function OperationsCalendar({
       </View>
       {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
       {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
-      {loading ? <Paragraph>טוען נסיעות…</Paragraph> : null}
+      {loading ? <Paragraph>{t('common.loadingTrips')}</Paragraph> : null}
     </Card>
   );
 }

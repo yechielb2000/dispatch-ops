@@ -11,6 +11,7 @@ import {
 import { Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from './Button';
 import { compareDataTableValues } from './dataTableSorting';
+import { useTranslation } from 'react-i18next';
 
 const DATA_TABLE_PAGE_SIZE = 20;
 
@@ -32,6 +33,8 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
   formatCell = (value) => String(value ?? ''),
   getRowKey = (_row, index) => String(index),
 }: DataTableProps<Row, Column>) {
+  const { t, i18n } = useTranslation();
+  const isRtl = i18n.language !== 'en';
   const data = useMemo(() => [...rows], [rows]);
   const tableColumns = useMemo<ColumnDef<Row, unknown>[]>(
     () =>
@@ -99,7 +102,9 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
                     key={header.id}
                     accessibilityRole={header.column.getCanSort() ? 'button' : undefined}
                     accessibilityLabel={
-                      header.column.getCanSort() ? `מיון לפי ${columnLabel}` : columnLabel
+                      header.column.getCanSort()
+                        ? t('common.sortBy', { label: columnLabel })
+                        : columnLabel
                     }
                     disabled={!header.column.getCanSort()}
                     onPress={() => header.column.toggleSorting()}
@@ -159,23 +164,29 @@ export function DataTable<Row, Column extends DataTableColumn<Row>>({
         justifyContent="space-between"
         gap="$2"
         flexWrap="wrap"
-        direction="rtl"
+        direction={isRtl ? 'rtl' : 'ltr'}
       >
-        <Paragraph color="$gray10" textAlign="right">
+        <Paragraph color="$gray10" textAlign={isRtl ? 'right' : 'left'}>
           {rows.length === 0
-            ? 'אין רשומות'
-            : `מציג ${pageIndex * pageSize + 1}–${Math.min((pageIndex + 1) * pageSize, rows.length)} מתוך ${rows.length} · עמוד ${pageIndex + 1} מתוך ${pageCount}`}
+            ? t('common.noRecords')
+            : t('common.showing', {
+                start: pageIndex * pageSize + 1,
+                end: Math.min((pageIndex + 1) * pageSize, rows.length),
+                total: rows.length,
+                page: pageIndex + 1,
+                pages: pageCount,
+              })}
         </Paragraph>
-        <XStack gap="$2" direction="rtl">
+        <XStack gap="$2" direction={isRtl ? 'rtl' : 'ltr'}>
           <Button
             size="$2"
             disabled={!table.getCanPreviousPage()}
             onPress={() => table.previousPage()}
           >
-            הקודם
+            {t('common.previous')}
           </Button>
           <Button size="$2" disabled={!table.getCanNextPage()} onPress={() => table.nextPage()}>
-            הבא
+            {t('common.next')}
           </Button>
         </XStack>
       </XStack>

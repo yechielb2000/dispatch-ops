@@ -14,6 +14,7 @@ declare global {
         status: 'downloaded' | 'unavailable' | 'error';
         message?: string;
       }>;
+      openLogs: () => Promise<string>;
     };
   }
 }

@@ -3,6 +3,8 @@ import { Heebo_700Bold } from '@expo-google-fonts/heebo/700Bold';
 import { Asset } from 'expo-asset';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import autoTable from 'jspdf-autotable';
 import { jsPDF } from 'jspdf';
 import { Button } from '../../ui/Button';
@@ -31,7 +33,7 @@ function toBase64(buffer: ArrayBuffer) {
 }
 
 function reportFileName(title: string) {
-  return `${title.replace(/[\\/:*?"<>|]/g, '-').trim() || 'דוח'}.pdf`;
+  return `${title.replace(/[\\/:*?"<>|]/g, '-').trim() || i18n.t('reportExportUi.defaultFileName')}.pdf`;
 }
 
 export default function ReportPdfPreview({
@@ -43,6 +45,7 @@ export default function ReportPdfPreview({
   logoDataUrl,
   onClose,
 }: Props) {
+  const { t } = useTranslation();
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [pdfUrl, setPdfUrl] = useState('');
   const [loading, setLoading] = useState(true);
@@ -65,7 +68,7 @@ export default function ReportPdfPreview({
           fetch(Asset.fromModule(Heebo_700Bold).uri),
         ]);
         if (!regularResponse.ok || !boldResponse.ok) {
-          throw new Error('טעינת הגופן נכשלה');
+          throw new Error(i18n.t('reportExportUi.fontLoadFailed'));
         }
 
         const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -79,7 +82,11 @@ export default function ReportPdfPreview({
 
         const displayColumns = [...columns].reverse();
         autoTable(pdf, {
-          head: [displayColumns.map((column) => column.label.replace(' (אגורות)', ''))],
+          head: [
+            displayColumns.map((column) =>
+              column.label.replace(i18n.t('reportExportUi.agorotSuffix'), ''),
+            ),
+          ],
           body: rows.map((row) =>
             displayColumns.map((column) => {
               const value = row[column.key] ?? '';
@@ -124,7 +131,7 @@ export default function ReportPdfPreview({
         }
       } catch (cause) {
         if (active) {
-          setError(cause instanceof Error ? cause.message : 'הפקת הדוח נכשלה');
+          setError(cause instanceof Error ? cause.message : t('reportExportUi.pdfFailed'));
         }
       } finally {
         if (active) setLoading(false);
@@ -155,7 +162,7 @@ export default function ReportPdfPreview({
       const url = await uploadPdfToDrive(accessToken, pdfBlob, reportFileName(title));
       window.open(url, '_blank', 'noopener,noreferrer');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'שיתוף הדוח נכשל');
+      setError(cause instanceof Error ? cause.message : t('reportExportUi.shareFailed'));
     } finally {
       setSharing(false);
     }
@@ -177,20 +184,20 @@ export default function ReportPdfPreview({
       <View
         style={{ flexDirection: 'row', justifyContent: 'flex-start', gap: 8, marginBottom: 10 }}
       >
-        <Button onPress={onClose}>סגירה</Button>
+        <Button onPress={onClose}>{t('reportExportUi.close')}</Button>
         <Button disabled={!pdfBlob} onPress={downloadPdf}>
-          {loading ? 'מכין PDF…' : 'הורדת PDF'}
+          {loading ? t('reportExportUi.preparingPdf') : t('reportExportUi.downloadPdf')}
         </Button>
         <Button disabled={!pdfBlob || sharing} onPress={() => void sharePdf()}>
-          {sharing ? 'משתף…' : 'שיתוף דרך Google Drive'}
+          {sharing ? t('reportExportUi.sharing') : t('reportExportUi.shareDrive')}
         </Button>
       </View>
       {error ? <Text style={{ color: '#B42318', marginBottom: 8 }}>{error}</Text> : null}
-      {loading && !pdfUrl ? <Text>מכין את הדוח…</Text> : null}
+      {loading && !pdfUrl ? <Text>{t('reportExportUi.preparingReport')}</Text> : null}
       {pdfUrl ? (
         <View style={{ flex: 1, minHeight: 0 }}>
           <iframe
-            title={`תצוגה מקדימה: ${title}`}
+            title={t('reportExportUi.previewTitle', { title })}
             src={pdfUrl}
             style={{ width: '100%', height: '100%', border: 0, backgroundColor: '#fff' }}
           />

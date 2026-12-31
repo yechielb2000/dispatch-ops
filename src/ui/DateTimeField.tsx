@@ -3,6 +3,7 @@ import { Modal, Platform } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Button } from './Button';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
+import { useTranslation } from 'react-i18next';
 
 type DateTimeFieldProps = {
   label: string;
@@ -52,15 +53,15 @@ const shiftMonth = (monthKey: string, amount: number) => {
   value.setUTCMonth(value.getUTCMonth() + amount);
   return value.toISOString().slice(0, 7);
 };
-const dateLabel = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString('he-IL', {
+const dateLabel = (date: string, locale: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, {
     timeZone: 'Asia/Jerusalem',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
-const monthLabel = (month: string) =>
-  new Date(`${month}-01T12:00:00Z`).toLocaleDateString('he-IL', {
+const monthLabel = (month: string, locale: string) =>
+  new Date(`${month}-01T12:00:00Z`).toLocaleDateString(locale, {
     timeZone: 'Asia/Jerusalem',
     month: 'long',
     year: 'numeric',
@@ -74,6 +75,8 @@ export function DateTimeField({
   errorMessage,
   mode = 'datetime',
 }: DateTimeFieldProps) {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftDate, setDraftDate] = useState(date);
   const [draftTime, setDraftTime] = useState(time);
@@ -149,7 +152,11 @@ export function DateTimeField({
           borderWidth={errorMessage ? 2 : undefined}
           accessibilityHint={errorMessage}
         >
-          {timeOnly ? time || 'בחירת שעה' : date ? `${dateLabel(date)} · ${time}` : 'בחירת מועד'}
+          {timeOnly
+            ? time || t('common.chooseTime')
+            : date
+              ? `${dateLabel(date, locale)} · ${time}`
+              : t('common.chooseDateTime')}
         </Button>
         {errorMessage ? (
           <Paragraph color="$red10" accessibilityRole="alert">
@@ -175,11 +182,11 @@ export function DateTimeField({
               <XStack justifyContent="space-between" alignItems="center" direction="rtl">
                 <Paragraph fontWeight="700">{label}</Paragraph>
                 <Button chromeless onPress={() => setPickerOpen(false)}>
-                  סגירה
+                  {t('common.close')}
                 </Button>
               </XStack>
               <Paragraph color="$gray10" textAlign="right">
-                {timeOnly ? 'בחרו שעה' : 'בחרו תאריך ושעה'}
+                {timeOnly ? t('common.chooseTime') : t('common.chooseDateAndTime')}
               </Paragraph>
               {!timeOnly ? (
                 <>
@@ -189,19 +196,23 @@ export function DateTimeField({
                       chromeless
                       onPress={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}
                     >
-                      החודש הקודם
+                      {t('common.previousMonth')}
                     </Button>
-                    <Paragraph fontWeight="700">{monthLabel(visibleMonth)}</Paragraph>
+                    <Paragraph fontWeight="700">{monthLabel(visibleMonth, locale)}</Paragraph>
                     <Button
                       size="$2"
                       chromeless
                       onPress={() => setVisibleMonth(shiftMonth(visibleMonth, 1))}
                     >
-                      החודש הבא
+                      {t('common.nextMonth')}
                     </Button>
                   </XStack>
                   <XStack flexWrap="wrap" direction="rtl">
-                    {['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'].map((day) => (
+                    {Array.from({ length: 7 }, (_, index) =>
+                      new Date(Date.UTC(2023, 0, 1 + index)).toLocaleDateString(locale, {
+                        weekday: 'short',
+                      }),
+                    ).map((day) => (
                       <Paragraph
                         key={day}
                         textAlign="center"
@@ -221,7 +232,7 @@ export function DateTimeField({
                           height={42}
                           paddingHorizontal={0}
                           theme={dateKey === draftDate ? 'blue' : 'alt1'}
-                          accessibilityLabel={dateLabel(dateKey)}
+                          accessibilityLabel={dateLabel(dateKey, locale)}
                           onPress={() => setDraftDate(dateKey)}
                         >
                           {Number(dateKey.slice(-2))}
@@ -234,44 +245,44 @@ export function DateTimeField({
                 </>
               ) : null}
               <YStack gap="$2" alignItems="center">
-                <Paragraph fontWeight="700">שעת המועד</Paragraph>
+                <Paragraph fontWeight="700">{t('common.timeOfEvent')}</Paragraph>
                 <Paragraph fontSize="$8" fontWeight="700" color="$blue10">
                   {hour}:{minute}
                 </Paragraph>
                 <XStack width="100%" justifyContent="center" gap="$4" direction="ltr">
                   <YStack alignItems="center" gap="$1">
-                    <Paragraph color="$gray10">שעות</Paragraph>
+                    <Paragraph color="$gray10">{t('common.hours')}</Paragraph>
                     <XStack alignItems="center" gap="$2">
                       <Button
                         size="$3"
                         onPress={() => setDraftTime(`${pad((Number(hour) + 1) % 24)}:${minute}`)}
-                        accessibilityLabel="הוספת שעה"
+                        accessibilityLabel={t('common.addHour')}
                       >
                         +
                       </Button>
                       <Button
                         size="$3"
                         onPress={() => setDraftTime(`${pad((Number(hour) + 23) % 24)}:${minute}`)}
-                        accessibilityLabel="הפחתת שעה"
+                        accessibilityLabel={t('common.subtractHour')}
                       >
                         −
                       </Button>
                     </XStack>
                   </YStack>
                   <YStack alignItems="center" gap="$1">
-                    <Paragraph color="$gray10">דקות</Paragraph>
+                    <Paragraph color="$gray10">{t('common.minutes')}</Paragraph>
                     <XStack alignItems="center" gap="$2">
                       <Button
                         size="$3"
                         onPress={() => setDraftTime(`${hour}:${pad((Number(minute) + 5) % 60)}`)}
-                        accessibilityLabel="הוספת חמש דקות"
+                        accessibilityLabel={t('common.addFiveMinutes')}
                       >
                         +
                       </Button>
                       <Button
                         size="$3"
                         onPress={() => setDraftTime(`${hour}:${pad((Number(minute) + 55) % 60)}`)}
-                        accessibilityLabel="הפחתת חמש דקות"
+                        accessibilityLabel={t('common.subtractFiveMinutes')}
                       >
                         −
                       </Button>
@@ -280,7 +291,7 @@ export function DateTimeField({
                 </XStack>
               </YStack>
               <XStack justifyContent="flex-end" gap="$2" direction="rtl">
-                <Button onPress={() => setPickerOpen(false)}>ביטול</Button>
+                <Button onPress={() => setPickerOpen(false)}>{t('common.cancel')}</Button>
                 <Button
                   theme="blue"
                   onPress={() => {
@@ -288,7 +299,7 @@ export function DateTimeField({
                     setPickerOpen(false);
                   }}
                 >
-                  {timeOnly ? 'בחירת שעה' : 'בחירת מועד'}
+                  {timeOnly ? t('common.chooseTime') : t('common.chooseDateTime')}
                 </Button>
               </XStack>
             </Card>

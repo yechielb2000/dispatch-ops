@@ -8,9 +8,12 @@ import { Paragraph, XStack, YStack } from 'tamagui';
 import { useSession } from '../features/auth/useSession';
 import { auth } from '../lib/firebase';
 import { appTheme } from './theme';
+import { useTranslation } from 'react-i18next';
 
 export function AppDrawerContent(props: DrawerContentComponentProps) {
   const { user } = useSession();
+  const { t, i18n } = useTranslation();
+  const isRtl = i18n.language !== 'en';
   const [logoutError, setLogoutError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -30,9 +33,9 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
     <DrawerContentScrollView
       {...props}
       style={{ backgroundColor: appTheme.color.sidebar }}
-      contentContainerStyle={{ flexGrow: 1, direction: 'rtl' }}
+      contentContainerStyle={{ flexGrow: 1, direction: isRtl ? 'rtl' : 'ltr' }}
     >
-      <YStack flex={1} direction="rtl">
+      <YStack flex={1} direction={isRtl ? 'rtl' : 'ltr'}>
         <XStack
           height={58}
           paddingHorizontal="$4"
@@ -47,7 +50,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
             style={{ width: 36, height: 36, borderRadius: 6 }}
           />
           <Paragraph color="white" fontSize="$5" fontWeight="800">
-            ניהול נסיעות
+            {t('appName')}
           </Paragraph>
         </XStack>
         <YStack paddingTop="$3" paddingHorizontal="$2">
@@ -64,7 +67,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="יציאה מהמערכת"
+            accessibilityLabel={t('common.logout')}
             disabled={loggingOut}
             onPress={logout}
             style={{
@@ -77,7 +80,7 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           >
             <XStack alignItems="center" justifyContent="space-between">
               <Paragraph color={loggingOut ? appTheme.color.surface : appTheme.color.ink}>
-                {loggingOut ? 'יוצא…' : 'יציאה'}
+                {loggingOut ? t('common.loggingOut') : t('common.logout')}
               </Paragraph>
               <Ionicons
                 name="log-out-outline"

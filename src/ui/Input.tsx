@@ -1,39 +1,45 @@
 import type { ComponentProps } from 'react';
 import { Paragraph, YStack } from 'tamagui';
 import { Input as TamaguiInput } from 'tamagui';
+import { useTranslation } from 'react-i18next';
 
-type RtlInputProps = ComponentProps<typeof TamaguiInput> & {
+type InputProps = ComponentProps<typeof TamaguiInput> & {
   numericOnly?: boolean;
   errorMessage?: string;
 };
 
-export function RtlInput({
+export function Input({
   numericOnly = false,
   errorMessage,
   onChangeText,
   keyboardType,
   ...props
-}: RtlInputProps) {
+}: InputProps) {
+  const { t, i18n } = useTranslation();
+  const isRtl = i18n.language !== 'en';
+  const localizedError = errorMessage
+    ? t(errorMessage, { keySeparator: false, defaultValue: errorMessage })
+    : undefined;
   return (
     <YStack gap="$1" flex={props.flex}>
       <TamaguiInput
         {...props}
         flex={undefined}
-        direction="rtl"
-        textAlign="right"
-        writingDirection="rtl"
+        direction={isRtl ? 'rtl' : 'ltr'}
+        textAlign={isRtl ? 'right' : 'left'}
+        writingDirection={isRtl ? 'rtl' : 'ltr'}
         keyboardType={numericOnly ? 'number-pad' : keyboardType}
         inputMode={numericOnly ? 'numeric' : props.inputMode}
-        borderColor={errorMessage ? '$red9' : undefined}
-        borderWidth={errorMessage ? 2 : undefined}
-        accessibilityHint={errorMessage ?? props.accessibilityHint}
+        borderColor={localizedError ? '$red9' : undefined}
+        borderWidth={localizedError ? 2 : undefined}
+        accessibilityHint={localizedError ?? props.accessibilityHint}
         onChangeText={
           numericOnly ? (value) => onChangeText?.(value.replace(/\D/g, '')) : onChangeText
         }
       />
-      {errorMessage ? (
+      {localizedError ? (
         <Paragraph color="$red10" accessibilityRole="alert">
-          {errorMessage}
+          {localizedError}
         </Paragraph>
       ) : null}
     </YStack>

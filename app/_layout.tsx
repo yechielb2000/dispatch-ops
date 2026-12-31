@@ -3,8 +3,8 @@ import { Drawer } from 'expo-router/drawer';
 import { Stack } from 'expo-router';
 import { DrawerToggleButton } from '@react-navigation/drawer';
 import { tamaguiConfig } from '../tamagui.config';
-import { useEffect } from 'react';
-import { I18nManager, Platform, useWindowDimensions } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { Heebo_400Regular } from '@expo-google-fonts/heebo/400Regular';
@@ -17,8 +17,13 @@ import { AppDrawerContent } from '../src/ui/AppDrawerContent';
 import { useSession } from '../src/features/auth/useSession';
 import { appTheme } from '../src/ui/theme';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { initializeI18n } from '../src/i18n';
 
 export default function RootLayout() {
+  const { t, i18n } = useTranslation();
+  const isRtl = i18n.language !== 'en';
+  const [i18nReady, setI18nReady] = useState(false);
   const { user, loading } = useSession();
   const { width } = useWindowDimensions();
   const permanentDrawer = Platform.OS === 'web' && width >= 960;
@@ -32,19 +37,14 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    void initializeI18n().finally(() => setI18nReady(true));
     if (Platform.OS === 'web') {
-      document.documentElement.dir = 'rtl';
-      document.documentElement.lang = 'he';
-      document.body.dir = 'rtl';
-      document.body.style.direction = 'rtl';
       document.documentElement.style.fontFamily = 'Heebo, sans-serif';
       document.body.style.fontFamily = 'Heebo, sans-serif';
-    } else {
-      I18nManager.allowRTL(true);
-      if (!I18nManager.isRTL) I18nManager.forceRTL(true);
     }
   }, []);
   if (fontError) throw fontError;
+  if (!i18nReady || !fontsLoaded) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <TamaguiProvider config={tamaguiConfig}>
@@ -55,7 +55,7 @@ export default function RootLayout() {
             <Drawer
               drawerContent={(props) => <AppDrawerContent {...props} />}
               screenOptions={{
-                drawerPosition: 'right',
+                drawerPosition: isRtl ? 'right' : 'left',
                 drawerType: permanentDrawer ? 'permanent' : 'front',
                 drawerStyle: {
                   width: appTheme.layout.sidebarWidth,
@@ -64,10 +64,10 @@ export default function RootLayout() {
                 drawerActiveTintColor: appTheme.color.accent,
                 drawerInactiveTintColor: appTheme.color.ink,
                 drawerActiveBackgroundColor: appTheme.color.surface,
-                drawerLabelStyle: { fontFamily: 'Heebo', textAlign: 'right' },
+                drawerLabelStyle: { fontFamily: 'Heebo', textAlign: isRtl ? 'right' : 'left' },
                 drawerItemStyle: { borderRadius: appTheme.radius.control, marginHorizontal: 8 },
                 headerShown: !permanentDrawer,
-                headerTitle: 'ניהול נסיעות',
+                headerTitle: t('appName'),
                 headerTitleStyle: {
                   color: appTheme.color.heading,
                   fontFamily: 'Heebo',
@@ -77,7 +77,7 @@ export default function RootLayout() {
                 headerRight: () => (
                   <DrawerToggleButton
                     tintColor={appTheme.color.heading}
-                    accessibilityLabel="פתיחת תפריט"
+                    accessibilityLabel={t('navigation.openMenu')}
                   />
                 ),
                 headerStyle: { backgroundColor: appTheme.color.surface },
@@ -87,8 +87,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="index"
                 options={{
-                  title: 'יומן תפעולי',
-                  drawerLabel: 'יומן',
+                  title: t('navigation.calendarTitle'),
+                  drawerLabel: t('navigation.calendar'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="calendar-outline" color={color} size={size} />
                   ),
@@ -97,8 +97,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="trips"
                 options={{
-                  title: 'נסיעות',
-                  drawerLabel: 'נסיעות',
+                  title: t('navigation.trips'),
+                  drawerLabel: t('navigation.trips'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="car-outline" color={color} size={size} />
                   ),
@@ -107,8 +107,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="customers"
                 options={{
-                  title: 'לקוחות',
-                  drawerLabel: 'לקוחות',
+                  title: t('navigation.customers'),
+                  drawerLabel: t('navigation.customers'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="people-outline" color={color} size={size} />
                   ),
@@ -117,8 +117,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="fleet"
                 options={{
-                  title: 'צי רכב ונהגים',
-                  drawerLabel: 'צי רכב ונהגים',
+                  title: t('navigation.fleet'),
+                  drawerLabel: t('navigation.fleet'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="bus-outline" color={color} size={size} />
                   ),
@@ -127,8 +127,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="finance"
                 options={{
-                  title: 'כספים',
-                  drawerLabel: 'כספים',
+                  title: t('navigation.finance'),
+                  drawerLabel: t('navigation.finance'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="wallet-outline" color={color} size={size} />
                   ),
@@ -137,8 +137,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="reports"
                 options={{
-                  title: 'דוחות',
-                  drawerLabel: 'דוחות',
+                  title: t('navigation.reports'),
+                  drawerLabel: t('navigation.reports'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="bar-chart-outline" color={color} size={size} />
                   ),
@@ -147,8 +147,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="payments"
                 options={{
-                  title: 'תשלומים וגבייה',
-                  drawerLabel: 'תשלומים וגבייה',
+                  title: t('navigation.payments'),
+                  drawerLabel: t('navigation.payments'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="card-outline" color={color} size={size} />
                   ),
@@ -157,8 +157,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="recurrences"
                 options={{
-                  title: 'נסיעות חוזרות',
-                  drawerLabel: 'נסיעות חוזרות',
+                  title: t('navigation.recurrences'),
+                  drawerLabel: t('navigation.recurrences'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="repeat-outline" color={color} size={size} />
                   ),
@@ -167,8 +167,8 @@ export default function RootLayout() {
               <Drawer.Screen
                 name="settings"
                 options={{
-                  title: 'הגדרות',
-                  drawerLabel: 'הגדרות',
+                  title: t('navigation.settings'),
+                  drawerLabel: t('navigation.settings'),
                   drawerIcon: ({ color, size }) => (
                     <Ionicons name="settings-outline" color={color} size={size} />
                   ),

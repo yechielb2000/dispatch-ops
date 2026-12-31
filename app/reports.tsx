@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RtlInput } from '../src/ui/RtlInput';
+import { Input } from '../src/ui/Input';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H2 } from '../src/ui/Headings';
@@ -29,16 +29,10 @@ import {
 import { getDriveImageDataUrl } from '../src/features/integrations/googleDrive';
 import { formatIlsAgorot as ils } from '../src/features/finance/money';
 import ReportPdfPreview from '../src/features/reports/ReportPdfPreview.web';
+import { useTranslation } from 'react-i18next';
 
 type ExecutionFilter = 'all' | 'manual' | 'recurring';
 type StatusFilter = TripStatus | 'all';
-const tripStatusLabels: Record<TripStatus, string> = {
-  planned: 'מתוכננת',
-  confirmed: 'מאושרת',
-  in_progress: 'בביצוע',
-  completed: 'הושלמה',
-  cancelled: 'בוטלה',
-};
 const todayIsrael = () => {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Jerusalem',
@@ -60,6 +54,7 @@ const formatReportCell = (value: unknown, column: ReportColumn) =>
   column.moneyAgorot && typeof value === 'number' ? ils(value) : String(value ?? '');
 
 export default function ReportsScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const { user, loading } = useSession();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -185,7 +180,7 @@ export default function ReportsScreen() {
     const start = parseJerusalemDateTime(startDate, '00:00');
     const end = parseJerusalemDateTime(endDate, '00:00');
     if (!start || !end || end < start) {
-      setError('יש לבחור טווח תאריכים תקין');
+      setError(t('reportUi.invalidRange'));
       return;
     }
     setError('');
@@ -221,7 +216,7 @@ export default function ReportsScreen() {
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'יצוא הדוח נכשל');
+      setError(cause instanceof Error ? cause.message : t('reportUi.exportFailed'));
     } finally {
       setExporting(false);
     }
@@ -256,7 +251,7 @@ export default function ReportsScreen() {
       <ScrollView contentContainerStyle={{ padding: width < 720 ? 12 : 24, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={1600} gap="$4" direction="rtl">
           <Card elevate padding="$4" gap="$3" direction="rtl">
-            <H2>סינון דוח</H2>
+            <H2>{t('reportUi.filter')}</H2>
             <XStack
               flexWrap="wrap"
               alignItems="flex-end"
@@ -266,7 +261,7 @@ export default function ReportsScreen() {
               alignSelf="stretch"
             >
               <Button theme="blue" onPress={applyFilters}>
-                הצגת דוח
+                {t('reportUi.show')}
               </Button>
               <DateRangePicker
                 startDate={startDate}
@@ -278,26 +273,26 @@ export default function ReportsScreen() {
               />
             </XStack>
             <XStack flexWrap="wrap" gap="$2">
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={170}
                 value={customerFilter}
                 onChangeText={setCustomerFilter}
-                placeholder="לקוח"
+                placeholder={t('reportUi.customer')}
               />
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={170}
                 value={driverFilter}
                 onChangeText={setDriverFilter}
-                placeholder="נהג"
+                placeholder={t('reportUi.driver')}
               />
-              <RtlInput
+              <Input
                 flex={1}
                 minWidth={170}
                 value={vehicleFilter}
                 onChangeText={setVehicleFilter}
-                placeholder="רכב / מספר רישוי"
+                placeholder={t('reportUi.vehicle')}
               />
             </XStack>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
@@ -317,7 +312,11 @@ export default function ReportsScreen() {
                   theme={statusFilter === value ? 'blue' : 'alt1'}
                   onPress={() => setStatusFilter(value)}
                 >
-                  {value === 'all' ? 'כל הסטטוסים' : tripStatusLabels[value]}
+                  {value === 'all'
+                    ? t('reportUi.allStatuses')
+                    : t(
+                        `common.status${value === 'in_progress' ? 'InProgress' : value.charAt(0).toUpperCase() + value.slice(1)}`,
+                      )}
                 </Button>
               ))}
             </XStack>
@@ -330,17 +329,17 @@ export default function ReportsScreen() {
                   onPress={() => setExecutionFilter(value)}
                 >
                   {value === 'all'
-                    ? 'כל סוגי הביצוע'
+                    ? t('reportUi.allExecution')
                     : value === 'manual'
-                      ? 'נסיעות ידניות'
-                      : 'נסיעות חוזרות'}
+                      ? t('reportUi.manual')
+                      : t('reportUi.recurring')}
                 </Button>
               ))}
             </XStack>
           </Card>
 
           <Card elevate padding="$4" gap="$3" direction="rtl">
-            <H2>סוג דוח</H2>
+            <H2>{t('reportUi.type')}</H2>
             <XStack flexWrap="wrap" justifyContent="flex-start" gap="$2" direction="rtl">
               {(Object.keys(reportTypeLabels) as ReportType[]).map((value) => (
                 <Button
@@ -349,7 +348,7 @@ export default function ReportsScreen() {
                   theme={reportType === value ? 'blue' : 'alt1'}
                   onPress={() => setReportType(value)}
                 >
-                  {reportTypeLabels[value]}
+                  {t(`reportUi.types.${value}`)}
                 </Button>
               ))}
             </XStack>
@@ -381,13 +380,15 @@ export default function ReportsScreen() {
                 {error}
               </Paragraph>
             ) : null}
-            {loadingData ? <Paragraph textAlign="right">טוען נתונים…</Paragraph> : null}
+            {loadingData ? (
+              <Paragraph textAlign="right">{t('reportUi.loadingData')}</Paragraph>
+            ) : null}
             <Paragraph color="$gray10" textAlign="right">
-              {report.rows.length} רשומות · {periodLabel} · סכומים בדוחות CSV ו־Excel נשמרים באגורות
+              {t('reportUi.rows', { count: report.rows.length, period: periodLabel })}
             </Paragraph>
             {report.rows.length === 0 ? (
               <Paragraph color="$gray10" textAlign="right">
-                אין נתונים מתאימים לתקופה ולמסננים שנבחרו
+                {t('reportUi.noData')}
               </Paragraph>
             ) : (
               <DataTable

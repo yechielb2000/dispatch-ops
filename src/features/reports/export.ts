@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as XLSX from 'xlsx';
+import i18n from '../../i18n';
 import type { ReportColumn, ReportRow } from './reportData';
 import { formatIlsAgorot } from '../finance/money';
 
@@ -34,10 +35,11 @@ const shareNativeFile = async (
   content: string,
   encoding: FileSystem.EncodingType,
 ) => {
-  if (!FileSystem.documentDirectory) throw new Error('לא ניתן ליצור קובץ במכשיר זה');
+  if (!FileSystem.documentDirectory) throw new Error(i18n.t('reportExportUi.cannotCreateFile'));
   const uri = `${FileSystem.documentDirectory}${name}`;
   await FileSystem.writeAsStringAsync(uri, content, { encoding });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
+  if (!(await Sharing.isAvailableAsync()))
+    throw new Error(i18n.t('reportExportUi.sharingUnavailable'));
   await Sharing.shareAsync(uri);
 };
 
@@ -62,7 +64,7 @@ export const exportXlsx = async (
   rows: ReportRow[],
 ) => {
   const sheet = XLSX.utils.aoa_to_sheet([
-    [businessName || 'דוח עסקי'],
+    [businessName || i18n.t('reportExportUi.businessReport')],
     [title],
     [periodLabel],
     columns.map((column) => column.label),
@@ -72,7 +74,7 @@ export const exportXlsx = async (
     wch: Math.max(14, Math.min(34, column.label.length + 4)),
   }));
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, 'דוח');
+  XLSX.utils.book_append_sheet(workbook, sheet, i18n.t('reportExportUi.sheetName'));
   const fileName = `${safeName(title)}.xlsx`;
   if (Platform.OS === 'web') {
     const output = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
@@ -96,7 +98,10 @@ export const exportPdf = async (
   logoDataUrl?: string,
 ) => {
   const header = columns
-    .map((column) => `<th>${escapeHtml(column.label.replace(' (אגורות)', ''))}</th>`)
+    .map(
+      (column) =>
+        `<th>${escapeHtml(column.label.replace(i18n.t('reportExportUi.agorotSuffix'), ''))}</th>`,
+    )
     .join('');
   const body = rows
     .map(
@@ -124,7 +129,7 @@ export const exportPdf = async (
     <table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
   if (Platform.OS === 'web') {
     const printWindow = window.open('', '_blank');
-    if (!printWindow) throw new Error('לא ניתן לפתוח חלון להדפסת הדוח');
+    if (!printWindow) throw new Error(i18n.t('reportExportUi.printWindowFailed'));
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
@@ -132,6 +137,7 @@ export const exportPdf = async (
     return;
   }
   const file = await Print.printToFileAsync({ html });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('שיתוף קבצים אינו זמין במכשיר זה');
+  if (!(await Sharing.isAvailableAsync()))
+    throw new Error(i18n.t('reportExportUi.sharingUnavailable'));
   await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: '.pdf' });
 };

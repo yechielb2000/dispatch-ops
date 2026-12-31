@@ -21,6 +21,7 @@ import { useForm, useController } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { desktopUpdates, type UpdateCheckResult } from '../src/features/settings/desktopUpdates';
+import { useTranslation } from 'react-i18next';
 
 const settingsSchema = z.object({
   businessName: z.string(),
@@ -53,6 +54,7 @@ const defaultSettings: SettingsFormValues = {
 };
 
 export default function SettingsScreen() {
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const { user, loading } = useSession();
   const { control, handleSubmit, reset, setValue, watch } = useForm<SettingsFormValues>({
@@ -102,9 +104,12 @@ export default function SettingsScreen() {
     try {
       const result = await desktopUpdates.installUpdate();
       if (result.status === 'error')
-        setUpdateCheck({ status: 'error', message: result.message ?? 'הורדת העדכון נכשלה' });
+        setUpdateCheck({
+          status: 'error',
+          message: result.message ?? t('settingsUi.downloadFailed'),
+        });
       else if (result.status === 'unavailable')
-        setUpdateCheck({ status: 'error', message: 'לא ניתן להפעיל את העדכון כרגע' });
+        setUpdateCheck({ status: 'error', message: t('settingsUi.updateUnavailable') });
     } catch (cause) {
       setUpdateCheck({
         status: 'error',
@@ -112,6 +117,15 @@ export default function SettingsScreen() {
       });
     } finally {
       setInstallingUpdate(false);
+    }
+  };
+
+  const openDesktopLogs = async () => {
+    if (!desktopUpdates) return;
+    try {
+      await desktopUpdates.openLogs();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
 
@@ -169,13 +183,9 @@ export default function SettingsScreen() {
         logoDriveFileId: values.logoDriveFileId || undefined,
       });
       setCalendarSyncApproved(calendarSyncEnabled);
-      setNotice(
-        calendarSyncEnabled
-          ? 'ההגדרות נשמרו. כדי להעביר נסיעות ליומן Google, לחצו על ״סנכרון נסיעות עכשיו״.'
-          : 'ההגדרות נשמרו. שינוי מע״מ יחול רק על נסיעות חדשות.',
-      );
+      setNotice(calendarSyncEnabled ? t('settingsUi.savedCalendar') : t('settingsUi.saved'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'שמירת ההגדרות נכשלה');
+      setError(cause instanceof Error ? cause.message : t('settingsUi.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -189,9 +199,9 @@ export default function SettingsScreen() {
     try {
       const token = await requestGoogleAccessToken(CALENDAR_EVENTS_SCOPE);
       const count = await syncTripsToGoogleCalendar(token);
-      setNotice(`סונכרנו ${count} נסיעות אל Google Calendar.`);
+      setNotice(t('settingsUi.synced', { count }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'סנכרון Google Calendar נכשל');
+      setError(cause instanceof Error ? cause.message : t('settingsUi.syncFailed'));
     } finally {
       setSaving(false);
     }
@@ -210,7 +220,7 @@ export default function SettingsScreen() {
     try {
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!permission.granted) throw new Error('יש לאשר גישה לתמונות כדי לבחור לוגו');
+        if (!permission.granted) throw new Error(t('settingsUi.photoPermission'));
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -220,17 +230,17 @@ export default function SettingsScreen() {
       });
       if (result.canceled) return;
       const image = result.assets[0];
-      if (!image?.base64) throw new Error('לא ניתן לקרוא את קובץ התמונה שנבחר');
+      if (!image?.base64) throw new Error(t('settingsUi.readImageFailed'));
       const mimeType = image.mimeType ?? 'image/jpeg';
       if (mimeType !== 'image/png' && mimeType !== 'image/jpeg')
-        throw new Error('יש לבחור לוגו בפורמט PNG או JPEG');
+        throw new Error(t('settingsUi.imageType'));
       setSaving(true);
       const token = await requestGoogleAccessToken(DRIVE_FILE_SCOPE);
       const fileId = await uploadLogoToDrive(token, image.base64, mimeType);
       setValue('logoDriveFileId', fileId, { shouldDirty: true });
-      setNotice('הלוגו הועלה ל־Google Drive. יש לשמור את ההגדרות כדי להשתמש בו בדוחות PDF.');
+      setNotice(t('settingsUi.logoUploaded'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'העלאת הלוגו נכשלה');
+      setError(cause instanceof Error ? cause.message : t('settingsUi.logoFailed'));
     } finally {
       setSaving(false);
     }
@@ -248,99 +258,138 @@ export default function SettingsScreen() {
 
   return (
     <YStack flex={1} backgroundColor="$gray1">
-      <PageHeader title="הגדרות" description="פרטי העסק והעדפות המערכת" />
+      <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={800} gap="$4">
+          <Card elevate padding="$4" gap="$3">
+            <H2>{t('settings.languageTitle')}</H2>
+            <Paragraph color="$gray10">{t('settings.languageDescription')}</Paragraph>
+            <XStack
+              alignItems="center"
+              gap="$3"
+              flexWrap="wrap"
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('settings.language')}
+            >
+              <Button
+                theme={i18n.language.startsWith('he') ? 'blue' : undefined}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: i18n.language.startsWith('he') }}
+                onPress={() => void i18n.changeLanguage('he')}
+              >
+                {t('settings.hebrew')}
+              </Button>
+              <Button
+                theme={i18n.language.startsWith('en') ? 'blue' : undefined}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: i18n.language.startsWith('en') }}
+                onPress={() => void i18n.changeLanguage('en')}
+              >
+                {t('settings.english')}
+              </Button>
+            </XStack>
+            {Platform.OS === 'android' ? (
+              <Paragraph color="$gray10">{t('settings.languageRestart')}</Paragraph>
+            ) : null}
+          </Card>
           {desktopUpdates ? (
             <Card elevate padding="$4" gap="$3">
-              <H2>עדכוני אפליקציה</H2>
-              <Paragraph>גרסה מותקנת: {desktopVersion ?? 'טוען…'}</Paragraph>
+              <H2>{t('settingsUi.updates')}</H2>
+              <Paragraph>
+                {t('settingsUi.version', { version: desktopVersion ?? t('common.loading') })}
+              </Paragraph>
+              <Button onPress={openDesktopLogs}>{t('settingsUi.openLogs')}</Button>
               <Button
                 onPress={checkForDesktopUpdates}
                 disabled={checkingUpdates || installingUpdate}
               >
-                {checkingUpdates ? 'בודק עדכונים…' : 'בדיקת עדכונים'}
+                {checkingUpdates ? t('settingsUi.checking') : t('settingsUi.check')}
               </Button>
-              {updateCheck?.status === 'current' ? <Paragraph>האפליקציה מעודכנת.</Paragraph> : null}
+              {updateCheck?.status === 'current' ? (
+                <Paragraph>{t('settingsUi.current')}</Paragraph>
+              ) : null}
               {updateCheck?.status === 'available' ? (
                 <>
-                  <Paragraph>גרסה חדשה זמינה: {updateCheck.version}</Paragraph>
+                  <Paragraph>
+                    {t('settingsUi.available', { version: updateCheck.version })}
+                  </Paragraph>
                   <Button theme="blue" onPress={installDesktopUpdate} disabled={installingUpdate}>
-                    {installingUpdate ? 'מוריד עדכון…' : 'עדכון לגרסה החדשה'}
+                    {installingUpdate ? t('settingsUi.downloading') : t('settingsUi.install')}
                   </Button>
                 </>
               ) : null}
               {updateCheck?.status === 'checking' ? (
-                <Paragraph>בדיקת עדכונים כבר מתבצעת.</Paragraph>
+                <Paragraph>{t('settingsUi.alreadyChecking')}</Paragraph>
               ) : null}
               {updateCheck?.status === 'unavailable' ? (
-                <Paragraph>בדיקת עדכונים זמינה בגרסת Windows המותקנת.</Paragraph>
+                <Paragraph>{t('settingsUi.unavailable')}</Paragraph>
               ) : null}
               {updateCheck?.status === 'error' ? (
-                <Paragraph color="$red10">בדיקת העדכון נכשלה: {updateCheck.message}</Paragraph>
+                <Paragraph color="$red10">
+                  {t('settingsUi.checkFailed', { message: updateCheck.message })}
+                </Paragraph>
               ) : null}
             </Card>
           ) : null}
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
           {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
           <Card elevate padding="$4" gap="$3">
-            <H2>פרטי העסק</H2>
-            <FormInput control={control} name="businessName" placeholder="שם העסק" />
+            <H2>{t('settingsUi.businessDetails')}</H2>
+            <FormInput
+              control={control}
+              name="businessName"
+              placeholder={t('settingsUi.businessName')}
+            />
             <FormInput
               control={control}
               name="phone"
-              placeholder="טלפון"
+              placeholder={t('settingsUi.phone')}
               keyboardType="phone-pad"
             />
             <FormInput
               control={control}
               name="email"
-              placeholder="אימייל"
+              placeholder={t('settingsUi.email')}
               keyboardType="email-address"
               autoCapitalize="none"
             />
-            <FormInput control={control} name="address" placeholder="כתובת" />
+            <FormInput control={control} name="address" placeholder={t('settingsUi.address')} />
           </Card>
           <Card elevate padding="$4" gap="$3">
-            <H2>לוגו לדוחות PDF</H2>
-            <Paragraph color="$gray10">
-              הלוגו יישמר ב־Google Drive של החשבון ויופיע בפינה הימנית העליונה של הדוח.
-            </Paragraph>
+            <H2>{t('settingsUi.pdfLogo')}</H2>
+            <Paragraph color="$gray10">{t('settingsUi.logoDescription')}</Paragraph>
             <Button onPress={selectLogo} disabled={saving || loadingSettings}>
-              בחירת לוגו
+              {t('settingsUi.chooseLogo')}
             </Button>
-            <Paragraph>{logoDriveFileId ? 'נבחר לוגו ב־Google Drive' : 'לא הוגדר לוגו'}</Paragraph>
+            <Paragraph>
+              {logoDriveFileId ? t('settingsUi.logoSelected') : t('settingsUi.noLogo')}
+            </Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
-            <H2>הגדרות כספיות</H2>
-            <Paragraph>שיעור מע״מ ברירת מחדל (%)</Paragraph>
+            <H2>{t('settingsUi.financial')}</H2>
+            <Paragraph>{t('settingsUi.vatRate')}</Paragraph>
             <FormInput
               control={control}
               name="vatPercent"
-              placeholder="לא מוגדר"
+              placeholder={t('settingsUi.notSet')}
               keyboardType="decimal-pad"
             />
-            <Paragraph color="$gray10">
-              יש להגדיר את שיעור המע״מ ואת תחולתו מול רואה החשבון. שיעור ריק משבית חישוב מע״מ; שינוי
-              יחול רק על נסיעות חדשות או מחיר שאושר מחדש.
-            </Paragraph>
-            <Paragraph>מטבע: שקל חדש (₪) · עיגול: לאגורה הקרובה</Paragraph>
+            <Paragraph color="$gray10">{t('settingsUi.vatHelp')}</Paragraph>
+            <Paragraph>{t('settingsUi.currency')}</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
-            <H2>לוח שנה</H2>
-            <Paragraph>תצוגת ברירת מחדל: חודש</Paragraph>
-            <Paragraph color="$gray10">תצוגות יום, שבוע וחודש זמינות בלוח השנה.</Paragraph>
-            <Paragraph color="$gray10">אזור זמן: Asia/Jerusalem · שבוע מתחיל ביום ראשון</Paragraph>
+            <H2>{t('settingsUi.calendar')}</H2>
+            <Paragraph>{t('settingsUi.defaultView')}</Paragraph>
+            <Paragraph color="$gray10">{t('settingsUi.calendarViews')}</Paragraph>
+            <Paragraph color="$gray10">{t('settingsUi.timezone')}</Paragraph>
           </Card>
           <Card elevate padding="$4" gap="$3">
-            <H2>חיבורים</H2>
+            <H2>{t('settingsUi.connections')}</H2>
             <XStack alignItems="center" justifyContent="space-between" gap="$3" direction="rtl">
               <YStack flex={1} gap="$1">
-                <Paragraph fontWeight="700">סנכרון נסיעות עם Google Calendar</Paragraph>
+                <Paragraph fontWeight="700">{t('settingsUi.calendarSync')}</Paragraph>
                 <Paragraph color="$gray10">
-                  {calendarSyncEnabled
-                    ? 'פעיל. סנכרון נסיעות יופעל לאחר שמירת ההגדרות.'
-                    : 'כבוי כברירת מחדל. בהפעלה תתבקש הרשאת Google Calendar.'}
+                  {calendarSyncEnabled ? t('settingsUi.syncEnabled') : t('settingsUi.syncDisabled')}
                 </Paragraph>
               </YStack>
               <XStack alignItems="center" gap="$3" direction="ltr">
@@ -349,25 +398,23 @@ export default function SettingsScreen() {
                   value={calendarSyncField.value}
                   onValueChange={calendarSyncField.onChange}
                   disabled={saving || loadingSettings}
-                  accessibilityLabel="סנכרון נסיעות עם Google Calendar"
+                  accessibilityLabel={t('settingsUi.calendarSync')}
                   trackColor={{ false: '#94a3b8', true: '#4285f4' }}
                   thumbColor="#ffffff"
                   ios_backgroundColor="#94a3b8"
                 />
               </XStack>
             </XStack>
-            <Paragraph color="$gray10">
-              העלאת הלוגו ל־Google Drive מאושרת בנפרד בעת בחירת הקובץ.
-            </Paragraph>
+            <Paragraph color="$gray10">{t('settingsUi.driveLogoNote')}</Paragraph>
             {calendarSyncEnabled && calendarSyncApproved ? (
               <Button onPress={syncCalendar} disabled={saving || loadingSettings}>
-                סנכרון נסיעות עכשיו
+                {t('settingsUi.syncNow')}
               </Button>
             ) : null}
           </Card>
-          {loadingSettings ? <Paragraph>טוען הגדרות…</Paragraph> : null}
+          {loadingSettings ? <Paragraph>{t('settingsUi.loading')}</Paragraph> : null}
           <Button theme="blue" onPress={handleSubmit(save)} disabled={saving || loadingSettings}>
-            {saving ? 'שומר…' : 'שמירת הגדרות'}
+            {saving ? t('settingsUi.saving') : t('settingsUi.save')}
           </Button>
         </YStack>
       </ScrollView>

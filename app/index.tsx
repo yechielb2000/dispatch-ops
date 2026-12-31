@@ -1,4 +1,4 @@
-import { RtlInput } from '../src/ui/RtlInput';
+import { Input } from '../src/ui/Input';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Platform, ScrollView } from 'react-native';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
@@ -42,6 +42,7 @@ import { FormInput } from '../src/ui/FormInput';
 import { useForm, useController } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useTranslation } from 'react-i18next';
 
 const localDate = (year: number, month: number, day: number) => new Date(year, month, day, 12);
 const dateKey = (date: Date) =>
@@ -53,12 +54,12 @@ const dateFromKey = (key: string) => {
 const moneyToAgorot = (value: string) => Math.round(Number(value || 0) * 100);
 const tripFormSchema = z
   .object({
-    title: z.string().trim().min(1, 'יש להזין כותרת לנסיעה'),
-    customerId: z.string().min(1, 'יש לבחור לקוח פעיל'),
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך התחלה תקין'),
-    startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת התחלה תקינה'),
-    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'יש לבחור תאריך סיום תקין'),
-    endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'יש להזין שעת סיום תקינה'),
+    title: z.string().trim().min(1, 'homeUi.validation.title'),
+    customerId: z.string().min(1, 'homeUi.validation.customer'),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'homeUi.validation.startDate'),
+    startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'homeUi.validation.startTime'),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'homeUi.validation.endDate'),
+    endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'homeUi.validation.endTime'),
     vehicleId: z.string(),
     driverId: z.string(),
     origin: z.string(),
@@ -67,13 +68,13 @@ const tripFormSchema = z
       .string()
       .refine(
         (value) => value === '' || /^(?:\d+)(?:\.\d{1,2})?$/.test(value),
-        'יש להזין סכום חיובי תקין',
+        'homeUi.validation.positiveAmount',
       ),
     cost: z
       .string()
       .refine(
         (value) => value === '' || /^(?:\d+)(?:\.\d{1,2})?$/.test(value),
-        'יש להזין סכום חיובי תקין',
+        'homeUi.validation.positiveAmount',
       ),
     notes: z.string(),
   })
@@ -84,15 +85,19 @@ const tripFormSchema = z
       context.addIssue({
         code: 'custom',
         path: ['startDate'],
-        message: 'יש לבחור מועד התחלה תקין',
+        message: 'homeUi.validation.validStart',
       });
     if (!endAt)
-      context.addIssue({ code: 'custom', path: ['endDate'], message: 'יש לבחור מועד סיום תקין' });
+      context.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: 'homeUi.validation.validEnd',
+      });
     if (startAt && endAt && endAt <= startAt) {
       context.addIssue({
         code: 'custom',
         path: ['endDate'],
-        message: 'מועד הסיום חייב להיות מאוחר ממועד ההתחלה',
+        message: 'homeUi.validation.endAfterStart',
       });
     }
   });
@@ -113,12 +118,14 @@ const emptyTripForm: TripFormValues = {
   notes: '',
 };
 const inlineCustomerSchema = z.object({
-  name: z.string().trim().min(1, 'יש להזין שם לקוח'),
+  name: z.string().trim().min(1, 'homeUi.validation.customerName'),
   phone: z.string(),
 });
 type InlineCustomerValues = z.infer<typeof inlineCustomerSchema>;
 
 export default function Home() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === 'en' ? 'en-US' : 'he-IL';
   const { user, loading } = useSession();
   const [error, setError] = useState('');
   const [tripFormError, setTripFormError] = useState('');
@@ -250,7 +257,7 @@ export default function Home() {
     if (!calendarRange) {
       setTrips([]);
       setLoadingTrips(false);
-      setError('טווח התאריכים ביומן אינו תקין');
+      setError(t('homeUi.errors.invalidDateRange'));
       return;
     }
     setLoadingTrips(true);
@@ -325,24 +332,27 @@ export default function Home() {
     try {
       await updateTripStatus(activeTrip.id, status, trips);
       setActiveTrip(null);
-      setNotice('סטטוס הנסיעה עודכן');
+      setNotice(t('homeUi.notices.statusUpdated'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'עדכון הנסיעה נכשל');
+      setError(e instanceof Error ? e.message : t('homeUi.errors.updateFailed'));
     } finally {
       setSaving(false);
     }
   };
   const removeTrip = async () => {
     if (!activeTrip || activeTrip.status !== 'cancelled') return;
-    if (typeof window !== 'undefined' && window.confirm(`להסיר את הנסיעה ${activeTrip.title}?`)) {
+    if (
+      typeof window !== 'undefined' &&
+      window.confirm(t('tripUi.confirmDelete', { title: activeTrip.title }))
+    ) {
       setSaving(true);
       setError('');
       try {
         await deleteTrip(activeTrip.id, trips);
         setActiveTrip(null);
-        setNotice('הנסיעה הוסרה');
+        setNotice(t('homeUi.notices.tripDeleted'));
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'הסרת הנסיעה נכשלה');
+        setError(e instanceof Error ? e.message : t('homeUi.errors.deleteFailed'));
       } finally {
         setSaving(false);
       }
@@ -394,31 +404,31 @@ export default function Home() {
   const persistTrip = async (values: TripFormValues, confirmConflicts = false) => {
     const customer = customers.find((item) => item.id === values.customerId);
     if (!customer || (!customer.isActive && !editingTripId)) {
-      setTripFormError('יש לבחור לקוח פעיל');
+      setTripFormError(t('homeUi.validation.customer'));
       return;
     }
     const startAt = parseJerusalemDateTime(values.startDate, values.startTime);
     const endAt = parseJerusalemDateTime(values.endDate, values.endTime);
     if (!startAt || !endAt || endAt <= startAt) {
-      setTripFormError('יש לבדוק את השעות');
+      setTripFormError(t('homeUi.errors.checkTimes'));
       return;
     }
     const vehicle = vehicles.find((item) => item.id === values.vehicleId);
     const driver = drivers.find((item) => item.id === values.driverId);
     if (values.vehicleId && !vehicle) {
-      setTripFormError('הרכב שנבחר אינו זמין');
+      setTripFormError(t('homeUi.errors.vehicleUnavailable'));
       return;
     }
     if (values.driverId && !driver) {
-      setTripFormError('הנהג שנבחר אינו זמין');
+      setTripFormError(t('homeUi.errors.driverUnavailable'));
       return;
     }
     if (driver && driver.status !== 'ACTIVE') {
-      setTripFormError('לא ניתן לשבץ נהג שאינו פעיל');
+      setTripFormError(t('homeUi.errors.driverInactive'));
       return;
     }
     if (vehicle && (vehicle.status === 'MAINTENANCE' || vehicle.status === 'OUT_OF_SERVICE')) {
-      setTripFormError('לא ניתן לשבץ רכב שאינו זמין');
+      setTripFormError(t('homeUi.errors.vehicleNotAvailable'));
       return;
     }
     if (
@@ -426,11 +436,11 @@ export default function Home() {
       (vehicle.status === 'IN_USE' || vehicle.currentDriverId) &&
       vehicle.currentDriverId !== values.driverId
     ) {
-      setTripFormError('הרכב מוחזק כעת בידי נהג אחר');
+      setTripFormError(t('homeUi.errors.vehicleHeldByOther'));
       return;
     }
     if (driver?.currentAssignmentId && values.vehicleId && vehicle?.currentDriverId !== driver.id) {
-      setTripFormError('הנהג מחזיק ברכב אחר; יש לבחור את הרכב המשויך אליו');
+      setTripFormError(t('homeUi.errors.driverHoldsOtherVehicle'));
       return;
     }
     const tripData: NewTrip = {
@@ -471,16 +481,16 @@ export default function Home() {
       } else await createTrip(tripData, options);
       setFormOpen(false);
       resetTripForm();
-      setNotice('הנסיעה נשמרה ביומן');
+      setNotice(t('homeUi.notices.tripSaved'));
     } catch (e) {
       if (e instanceof TripConflictError) {
         setAssignmentConflicts(
           findTripAssignmentConflicts(trips, tripData, editingTripId ?? undefined),
         );
         setConflictConfirmationRequired(true);
-        setConflictNotice('נמצאה חפיפה שנשמרה במקביל. יש לבדוק ולאשר את השיבוץ.');
+        setConflictNotice(t('tripUi.concurrentConflict'));
       } else {
-        setTripFormError(e instanceof Error ? e.message : 'שמירת הנסיעה נכשלה');
+        setTripFormError(e instanceof Error ? e.message : t('homeUi.errors.saveTripFailed'));
       }
     } finally {
       setSaving(false);
@@ -500,9 +510,9 @@ export default function Home() {
       setValue('customerId', ref.id);
       resetInlineCustomer({ name: '', phone: '' });
       setCustomerOpen(false);
-      setNotice('הלקוח נוסף');
+      setNotice(t('homeUi.notices.customerAdded'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'שמירת הלקוח נכשלה');
+      setError(e instanceof Error ? e.message : t('homeUi.errors.saveCustomerFailed'));
     } finally {
       setSaving(false);
     }
@@ -519,15 +529,15 @@ export default function Home() {
         backgroundColor="$gray1"
       >
         <Card elevate padding="$5" maxWidth={520} gap="$3">
-          <H1>הגדרת המערכת</H1>
-          <Paragraph>יש להגדיר את פרטי Firebase בקובץ ‎.env‎.</Paragraph>
+          <H1>{t('homeUi.systemSetup')}</H1>
+          <Paragraph>{t('tripUi.firebaseMissing')}</Paragraph>
         </Card>
       </YStack>
     );
   if (loading)
     return (
       <YStack flex={1} alignItems="center" justifyContent="center">
-        <Paragraph>טוען…</Paragraph>
+        <Paragraph>{t('tripUi.loading')}</Paragraph>
       </YStack>
     );
   if (!user)
@@ -546,8 +556,8 @@ export default function Home() {
             resizeMode="contain"
             style={{ width: 132, height: 132, alignSelf: 'center' }}
           />
-          <H1 textAlign="center">ניהול הסעות</H1>
-          <Paragraph textAlign="center">יומן תפעולי לניהול הנסיעות והצי</Paragraph>
+          <H1 textAlign="center">{t('homeUi.appTitle')}</H1>
+          <Paragraph textAlign="center">{t('homeUi.appSubtitle')}</Paragraph>
           <Button
             theme="blue"
             onPress={async () => {
@@ -555,11 +565,11 @@ export default function Home() {
                 setError('');
                 await signInWithGoogle();
               } catch (e) {
-                setError(e instanceof Error ? e.message : 'ההתחברות נכשלה');
+                setError(e instanceof Error ? e.message : t('homeUi.signInFailed'));
               }
             }}
           >
-            התחברות באמצעות Google
+            {t('homeUi.signInWithGoogle')}
           </Button>
           {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
         </Card>
@@ -568,12 +578,12 @@ export default function Home() {
   return (
     <YStack flex={1} backgroundColor="$gray1">
       <PageHeader
-        title="יומן תפעולי"
+        title={t('homeUi.pageTitle')}
         actions={
           <XStack alignItems="center" gap="$3" direction="ltr">
             {user.photoURL ? (
               <Image
-                accessibilityLabel="תמונת הפרופיל"
+                accessibilityLabel={t('homeUi.profileImageLabel')}
                 source={{ uri: user.photoURL }}
                 style={{ width: 32, height: 32, borderRadius: 16 }}
               />
@@ -619,7 +629,7 @@ export default function Home() {
             >
               <XStack justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="$2">
                 <H2>
-                  {selectedDate.toLocaleDateString('he-IL', {
+                  {selectedDate.toLocaleDateString(locale, {
                     timeZone: 'Asia/Jerusalem',
                     weekday: 'long',
                     day: 'numeric',
@@ -635,7 +645,7 @@ export default function Home() {
                     setFormOpen(!formOpen);
                   }}
                 >
-                  + נסיעה חדשה
+                  {t('homeUi.newTrip')}
                 </Button>
               </XStack>
               {selectedMarker?.holidayNames.length ? (
@@ -648,46 +658,49 @@ export default function Home() {
               {notice ? <Paragraph color="$blue9">{notice}</Paragraph> : null}
               {error ? <Paragraph color="$red10">{error}</Paragraph> : null}
               {monthTrips.length === 0 ? (
-                <Paragraph color="$gray10">אין נסיעות מתוכננות ליום זה</Paragraph>
+                <Paragraph color="$gray10">{t('homeUi.noTripsForDay')}</Paragraph>
               ) : visibleTrips.length === 0 ? (
-                <Paragraph color="$gray10">אין נסיעות בסטטוס הזה</Paragraph>
+                <Paragraph color="$gray10">{t('homeUi.noTripsInStatus')}</Paragraph>
               ) : (
-                visibleTrips.map((t) => (
+                visibleTrips.map((tripItem) => (
                   <XStack
-                    key={t.id}
+                    key={tripItem.id}
                     justifyContent="space-between"
                     alignItems="center"
                     padding="$3"
                     borderBottomWidth={1}
                     borderColor="$gray4"
-                    onPress={() => setActiveTrip(t)}
+                    onPress={() => setActiveTrip(tripItem)}
                   >
                     <YStack>
-                      <Paragraph fontWeight="700">{t.title}</Paragraph>
+                      <Paragraph fontWeight="700">{tripItem.title}</Paragraph>
                       <Paragraph color="$gray10">
-                        {customerNames.get(t.customerId) ?? t.customerName ?? 'לקוח לא ידוע'} ·{' '}
+                        {customerNames.get(tripItem.customerId) ??
+                          tripItem.customerName ??
+                          t('tripUi.unknownCustomer')}{' '}
+                        ·{' '}
                         {(
                           {
-                            planned: 'מתוכננת',
-                            confirmed: 'מאושרת',
-                            in_progress: 'בביצוע',
-                            completed: 'הושלמה',
-                            cancelled: 'בוטלה',
+                            planned: t('tripUi.statuses.planned'),
+                            confirmed: t('tripUi.statuses.confirmed'),
+                            in_progress: t('tripUi.statuses.in_progress'),
+                            completed: t('tripUi.statuses.completed'),
+                            cancelled: t('tripUi.statuses.cancelled'),
                           } as Record<string, string>
-                        )[t.status] ?? 'מתוכננת'}
-                        {t.origin || t.destination
-                          ? ` · ${t.origin ?? ''}${t.destination ? ` ← ${t.destination}` : ''}`
+                        )[tripItem.status] ?? t('tripUi.statuses.planned')}
+                        {tripItem.origin || tripItem.destination
+                          ? ` · ${tripItem.origin ?? ''}${tripItem.destination ? ` ← ${tripItem.destination}` : ''}`
                           : ''}
                       </Paragraph>
                     </YStack>
                     <Paragraph>
-                      {t.startAt.toLocaleTimeString('he-IL', {
+                      {tripItem.startAt.toLocaleTimeString(locale, {
                         timeZone: 'Asia/Jerusalem',
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
                       –
-                      {t.endAt.toLocaleTimeString('he-IL', {
+                      {tripItem.endAt.toLocaleTimeString(locale, {
                         timeZone: 'Asia/Jerusalem',
                         hour: '2-digit',
                         minute: '2-digit',
@@ -719,24 +732,24 @@ export default function Home() {
                 >
                   <Card elevate padding="$4" gap="$3" width="100%">
                     <XStack justifyContent="space-between" alignItems="center">
-                      <H2>נסיעה חדשה</H2>
+                      <H2>{t('homeUi.form.title')}</H2>
                       <Button chromeless onPress={() => setFormOpen(false)}>
-                        סגירה
+                        {t('tripUi.close')}
                       </Button>
                     </XStack>
-                    <Paragraph>כותרת</Paragraph>
-                    <RtlInput
+                    <Paragraph>{t('homeUi.form.titleLabel')}</Paragraph>
+                    <Input
                       value={title}
                       onChangeText={setTitle}
-                      placeholder="למשל: הסעה לשדה התעופה"
+                      placeholder={t('homeUi.form.titlePlaceholder')}
                       errorMessage={tripErrors.title?.message}
                     />
                     {tripFormError ? <Paragraph color="$red10">{tripFormError}</Paragraph> : null}
-                    <Paragraph>לקוח</Paragraph>
-                    <RtlInput
+                    <Paragraph>{t('homeUi.form.customerLabel')}</Paragraph>
+                    <Input
                       value={customerSearch}
                       onChangeText={setCustomerSearch}
-                      placeholder="חיפוש לקוח"
+                      placeholder={t('homeUi.form.searchCustomerPlaceholder')}
                       errorMessage={tripErrors.customerId?.message}
                     />
                     {customerSearch.trim().length >= 2
@@ -759,29 +772,29 @@ export default function Home() {
                           ))
                       : null}
                     <Button chromeless onPress={() => setCustomerOpen(!customerOpen)}>
-                      {customerOpen ? 'סגירה' : '＋ הוספת לקוח'}
+                      {customerOpen ? t('tripUi.close') : t('homeUi.form.addCustomer')}
                     </Button>
                     {customerOpen ? (
                       <YStack gap="$2">
-                        <RtlInput
+                        <Input
                           value={newCustomer}
                           onChangeText={setNewCustomer}
-                          placeholder="שם הלקוח"
+                          placeholder={t('homeUi.form.customerNamePlaceholder')}
                           errorMessage={inlineCustomerErrors.name?.message}
                         />
-                        <RtlInput
+                        <Input
                           value={phone}
                           onChangeText={setPhone}
-                          placeholder="טלפון"
+                          placeholder={t('homeUi.form.customerPhonePlaceholder')}
                           keyboardType="phone-pad"
                           errorMessage={inlineCustomerErrors.phone?.message}
                         />
                         <Button onPress={saveCustomer} disabled={saving}>
-                          שמירת לקוח
+                          {t('homeUi.form.saveCustomer')}
                         </Button>
                       </YStack>
                     ) : null}
-                    <Paragraph>רכב (לא חובה)</Paragraph>
+                    <Paragraph>{t('homeUi.form.vehicleOptional')}</Paragraph>
                     <XStack flexWrap="wrap" gap="$2">
                       {vehicles.map((vehicle) => (
                         <Button
@@ -795,12 +808,16 @@ export default function Home() {
                         >
                           {vehicle.name} · {vehicle.registrationNumber}
                           {vehicle.status === 'IN_USE'
-                            ? ` · אצל ${drivers.find((driver) => driver.id === vehicle.currentDriverId)?.fullName ?? 'נהג אחר'}`
+                            ? t('homeUi.form.heldByDriver', {
+                                driver:
+                                  drivers.find((driver) => driver.id === vehicle.currentDriverId)
+                                    ?.fullName ?? t('homeUi.form.otherDriver'),
+                              })
                             : ''}
                         </Button>
                       ))}
                     </XStack>
-                    <Paragraph>נהג (לא חובה)</Paragraph>
+                    <Paragraph>{t('homeUi.form.driverOptional')}</Paragraph>
                     <XStack flexWrap="wrap" gap="$2">
                       {drivers
                         .filter((driver) => driver.status === 'ACTIVE')
@@ -812,12 +829,12 @@ export default function Home() {
                             onPress={() => setDriverId(driverId === driver.id ? '' : driver.id)}
                           >
                             {driver.fullName}
-                            {driver.currentAssignmentId ? ' · מחזיק ברכב' : ''}
+                            {driver.currentAssignmentId ? t('homeUi.form.holdsVehicle') : ''}
                           </Button>
                         ))}
                     </XStack>
                     <DateTimeField
-                      label="מועד התחלה"
+                      label={t('homeUi.form.startLabel')}
                       date={startDate}
                       time={startTime}
                       onChange={(date, time) => {
@@ -827,7 +844,7 @@ export default function Home() {
                       errorMessage={tripErrors.startDate?.message ?? tripErrors.startTime?.message}
                     />
                     <DateTimeField
-                      label="מועד סיום"
+                      label={t('homeUi.form.endLabel')}
                       date={endDate}
                       time={endTime}
                       onChange={(date, time) => {
@@ -836,12 +853,20 @@ export default function Home() {
                       }}
                       errorMessage={tripErrors.endDate?.message ?? tripErrors.endTime?.message}
                     />
-                    <RtlInput value={origin} onChangeText={setOrigin} placeholder="מוצא" />
-                    <RtlInput value={destination} onChangeText={setDestination} placeholder="יעד" />
+                    <Input
+                      value={origin}
+                      onChangeText={setOrigin}
+                      placeholder={t('homeUi.form.originPlaceholder')}
+                    />
+                    <Input
+                      value={destination}
+                      onChangeText={setDestination}
+                      placeholder={t('homeUi.form.destinationPlaceholder')}
+                    />
                     <XStack gap="$2">
                       <YStack flex={1}>
-                        <Paragraph>מחיר לפני מע״מ (₪)</Paragraph>
-                        <RtlInput
+                        <Paragraph>{t('homeUi.form.priceBeforeVat')}</Paragraph>
+                        <Input
                           value={price}
                           onChangeText={setPrice}
                           keyboardType="decimal-pad"
@@ -850,8 +875,8 @@ export default function Home() {
                         />
                       </YStack>
                       <YStack flex={1}>
-                        <Paragraph>עלות נהג לפני מע״מ (₪)</Paragraph>
-                        <RtlInput
+                        <Paragraph>{t('homeUi.form.driverCostBeforeVat')}</Paragraph>
+                        <Input
                           value={cost}
                           onChangeText={setCost}
                           keyboardType="decimal-pad"
@@ -860,16 +885,20 @@ export default function Home() {
                         />
                       </YStack>
                     </XStack>
-                    <RtlInput value={notes} onChangeText={setNotes} placeholder="הערות" />
+                    <Input
+                      value={notes}
+                      onChangeText={setNotes}
+                      placeholder={t('homeUi.form.notesPlaceholder')}
+                    />
                     {conflictConfirmationRequired ? (
                       <YStack padding="$3" gap="$2" backgroundColor="#fff4d6">
-                        <Paragraph fontWeight="700">נמצאה חפיפה בשיבוץ</Paragraph>
+                        <Paragraph fontWeight="700">{t('homeUi.form.conflictTitle')}</Paragraph>
                         {conflictNotice ? <Paragraph>{conflictNotice}</Paragraph> : null}
                         {assignmentConflicts.map(({ trip, vehicleConflict, driverConflict }) => (
                           <Paragraph key={trip.id}>
-                            {trip.title}: {vehicleConflict ? 'הרכב משובץ' : ''}
-                            {vehicleConflict && driverConflict ? ' וגם ' : ''}
-                            {driverConflict ? 'הנהג משובץ' : ''}
+                            {trip.title}: {vehicleConflict ? t('homeUi.form.vehicleAssigned') : ''}
+                            {vehicleConflict && driverConflict ? t('homeUi.form.andConnector') : ''}
+                            {driverConflict ? t('homeUi.form.driverAssigned') : ''}
                           </Paragraph>
                         ))}
                         <XStack gap="$2">
@@ -880,19 +909,19 @@ export default function Home() {
                               setAssignmentConflicts([]);
                             }}
                           >
-                            חזרה לעריכה
+                            {t('homeUi.form.backToEdit')}
                           </Button>
                           <Button theme="blue" onPress={() => saveTrip(true)} disabled={saving}>
-                            שמירה למרות האזהרה
+                            {t('homeUi.form.saveDespiteWarning')}
                           </Button>
                         </XStack>
                       </YStack>
                     ) : null}
                     <XStack gap="$2">
                       <Button theme="blue" onPress={() => saveTrip(false)} disabled={saving}>
-                        {saving ? 'שומר…' : 'שמירת נסיעה'}
+                        {saving ? t('fleetUi.actions.saving') : t('homeUi.form.saveTrip')}
                       </Button>
-                      <Button onPress={() => setFormOpen(false)}>ביטול</Button>
+                      <Button onPress={() => setFormOpen(false)}>{t('tripUi.cancel')}</Button>
                     </XStack>
                   </Card>
                 </ScrollView>
@@ -915,41 +944,41 @@ export default function Home() {
               >
                 <Card elevate padding="$4" gap="$3" width="100%" maxWidth={520}>
                   <XStack justifyContent="space-between" alignItems="center">
-                    <H2>פרטי נסיעה</H2>
+                    <H2>{t('homeUi.details.title')}</H2>
                     <Button chromeless onPress={() => setActiveTrip(null)}>
-                      סגירה
+                      {t('tripUi.close')}
                     </Button>
                   </XStack>
                   <H2>{activeTrip.title}</H2>
                   <Paragraph>
                     {customerNames.get(activeTrip.customerId) ??
                       activeTrip.customerName ??
-                      'לקוח לא ידוע'}
+                      t('tripUi.unknownCustomer')}
                   </Paragraph>
                   {activeTrip.vehicleId ? (
                     <Paragraph>
-                      רכב:{' '}
+                      {t('tripUi.vehicleLabel')}
                       {vehicles.find((vehicle) => vehicle.id === activeTrip.vehicleId)?.name ??
-                        'לא ידוע'}
+                        t('tripUi.unknown')}
                     </Paragraph>
                   ) : null}
                   {activeTrip.driverId ? (
                     <Paragraph>
-                      נהג:{' '}
+                      {t('tripUi.driverLabel')}
                       {drivers.find((driver) => driver.id === activeTrip.driverId)?.fullName ??
-                        'לא ידוע'}
+                        t('tripUi.unknown')}
                     </Paragraph>
                   ) : null}
                   <Paragraph>
-                    {activeTrip.startAt.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' })}{' '}
+                    {activeTrip.startAt.toLocaleDateString(locale, { timeZone: 'Asia/Jerusalem' })}{' '}
                     ·{' '}
-                    {activeTrip.startAt.toLocaleTimeString('he-IL', {
+                    {activeTrip.startAt.toLocaleTimeString(locale, {
                       timeZone: 'Asia/Jerusalem',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                     –
-                    {activeTrip.endAt.toLocaleTimeString('he-IL', {
+                    {activeTrip.endAt.toLocaleTimeString(locale, {
                       timeZone: 'Asia/Jerusalem',
                       hour: '2-digit',
                       minute: '2-digit',
@@ -957,39 +986,41 @@ export default function Home() {
                   </Paragraph>
                   {activeTrip.origin || activeTrip.destination ? (
                     <Paragraph>
-                      {activeTrip.origin ?? 'לא צוין מוצא'} ←{' '}
-                      {activeTrip.destination ?? 'לא צוין יעד'}
+                      {activeTrip.origin ?? t('homeUi.details.noOrigin')} ←{' '}
+                      {activeTrip.destination ?? t('homeUi.details.noDestination')}
                     </Paragraph>
                   ) : null}
                   <Paragraph>
-                    מחיר: ₪{(activeTrip.customerPriceAgorot / 100).toFixed(2)} · עלות: ₪
-                    {(activeTrip.driverCostAgorot / 100).toFixed(2)}
+                    {t('homeUi.details.priceAndCost', {
+                      price: (activeTrip.customerPriceAgorot / 100).toFixed(2),
+                      cost: (activeTrip.driverCostAgorot / 100).toFixed(2),
+                    })}
                   </Paragraph>
                   {activeTrip.notes ? <Paragraph>{activeTrip.notes}</Paragraph> : null}
                   <Paragraph>
-                    סטטוס:{' '}
+                    {t('homeUi.details.statusLabel')}
                     {(
                       {
-                        planned: 'מתוכננת',
-                        confirmed: 'מאושרת',
-                        in_progress: 'בביצוע',
-                        completed: 'הושלמה',
-                        cancelled: 'בוטלה',
+                        planned: t('tripUi.statuses.planned'),
+                        confirmed: t('tripUi.statuses.confirmed'),
+                        in_progress: t('tripUi.statuses.in_progress'),
+                        completed: t('tripUi.statuses.completed'),
+                        cancelled: t('tripUi.statuses.cancelled'),
                       } as Record<string, string>
-                    )[activeTrip.status] ?? 'מתוכננת'}
+                    )[activeTrip.status] ?? t('tripUi.statuses.planned')}
                   </Paragraph>
                   {activeTrip.status !== 'completed' && activeTrip.status !== 'cancelled' ? (
-                    <Button onPress={openEditTrip}>עריכת נסיעה</Button>
+                    <Button onPress={openEditTrip}>{t('homeUi.details.editTrip')}</Button>
                   ) : null}
                   <XStack flexWrap="wrap" gap="$2">
                     {activeTrip.status === 'planned' ? (
                       <Button onPress={() => changeTripStatus('confirmed')} disabled={saving}>
-                        אישור נסיעה
+                        {t('homeUi.details.confirmTrip')}
                       </Button>
                     ) : null}
                     {activeTrip.status === 'confirmed' ? (
                       <Button onPress={() => changeTripStatus('in_progress')} disabled={saving}>
-                        התחלת ביצוע
+                        {t('homeUi.details.startTrip')}
                       </Button>
                     ) : null}
                     {activeTrip.status === 'in_progress' ? (
@@ -998,17 +1029,17 @@ export default function Home() {
                         onPress={() => changeTripStatus('completed')}
                         disabled={saving}
                       >
-                        סיום נסיעה
+                        {t('homeUi.details.completeTrip')}
                       </Button>
                     ) : null}
                     {activeTrip.status !== 'completed' && activeTrip.status !== 'cancelled' ? (
                       <Button onPress={() => changeTripStatus('cancelled')} disabled={saving}>
-                        ביטול נסיעה
+                        {t('homeUi.details.cancelTrip')}
                       </Button>
                     ) : null}
                     {activeTrip.status === 'cancelled' ? (
                       <Button theme="red" onPress={() => void removeTrip()} disabled={saving}>
-                        הסרת נסיעה
+                        {t('homeUi.details.deleteTrip')}
                       </Button>
                     ) : null}
                   </XStack>
