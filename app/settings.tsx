@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
@@ -295,32 +296,60 @@ export default function SettingsScreen() {
           {desktopUpdates ? (
             <Card elevate padding="$4" gap="$3">
               <H2>{t('settingsUi.updates')}</H2>
-              <Paragraph>
-                {t('settingsUi.version', { version: desktopVersion ?? t('common.loading') })}
-              </Paragraph>
-              <Button onPress={openDesktopLogs}>{t('settingsUi.openLogs')}</Button>
-              <Button
-                onPress={checkForDesktopUpdates}
-                disabled={checkingUpdates || installingUpdate}
-              >
-                {checkingUpdates ? t('settingsUi.checking') : t('settingsUi.check')}
-              </Button>
+              <XStack alignItems="center" justifyContent="space-between" gap="$3" direction="rtl">
+                <Paragraph>
+                  {t('settingsUi.version', { version: desktopVersion ?? t('common.loading') })}
+                </Paragraph>
+                <XStack alignItems="center" gap="$2">
+                  <Button
+                    size="$3"
+                    circular
+                    onPress={openDesktopLogs}
+                    accessibilityLabel={t('settingsUi.openLogs')}
+                  >
+                    <MaterialCommunityIcons
+                      name="file-document-outline"
+                      size={18}
+                      color="#334155"
+                    />
+                  </Button>
+                  <Button
+                    size="$3"
+                    circular
+                    onPress={checkForDesktopUpdates}
+                    disabled={checkingUpdates || installingUpdate}
+                    accessibilityLabel={t('settingsUi.check')}
+                  >
+                    <MaterialCommunityIcons name="update" size={18} color="#334155" />
+                  </Button>
+                  {updateCheck?.status === 'available' ? (
+                    <Button
+                      size="$3"
+                      circular
+                      theme="blue"
+                      onPress={installDesktopUpdate}
+                      disabled={installingUpdate}
+                      accessibilityLabel={t('settingsUi.install')}
+                    >
+                      <MaterialCommunityIcons name="download" size={18} color="#ffffff" />
+                    </Button>
+                  ) : null}
+                </XStack>
+              </XStack>
               {updateCheck?.status === 'current' ? (
                 <Paragraph>{t('settingsUi.current')}</Paragraph>
               ) : null}
               {updateCheck?.status === 'available' ? (
-                <>
-                  <Paragraph>
-                    {t('settingsUi.available', { version: updateCheck.version })}
-                  </Paragraph>
-                  <Button theme="blue" onPress={installDesktopUpdate} disabled={installingUpdate}>
-                    {installingUpdate ? t('settingsUi.downloading') : t('settingsUi.install')}
-                  </Button>
-                </>
+                <Paragraph>
+                  {installingUpdate
+                    ? t('settingsUi.downloading')
+                    : t('settingsUi.available', { version: updateCheck.version })}
+                </Paragraph>
               ) : null}
               {updateCheck?.status === 'checking' ? (
                 <Paragraph>{t('settingsUi.alreadyChecking')}</Paragraph>
               ) : null}
+              {checkingUpdates ? <Paragraph>{t('settingsUi.checking')}</Paragraph> : null}
               {updateCheck?.status === 'unavailable' ? (
                 <Paragraph>{t('settingsUi.unavailable')}</Paragraph>
               ) : null}
