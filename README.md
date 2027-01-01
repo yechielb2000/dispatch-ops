@@ -22,7 +22,9 @@ Run `npm test` for focused domain tests, `npm run typecheck` for TypeScript vali
 
 ## Business provisioning
 
-Each business uses its CEO's Firebase Authentication UID as the business ID. The CEO must sign in with Google once so the account appears under **Firebase Console → Authentication → Users**. Copy that UID, then in **Firestore Database → Data**, create a document at `businesses/{UID}` and set its `ownerUid` field to the same UID. Optionally add a `name` field for reference. The app can then use that business; accounts without this console-created document cannot access or create business data. Use the Firebase Auth UID for authorization, not the Google email.
+Each business uses its CEO's Firebase Authentication UID as the business ID. The CEO must sign in with Google once so the account appears under **Firebase Console → Authentication → Users**. Copy that UID, then in **Firestore Database → Data**, create a document at `businesses/{UID}` and set its `ownerUid` field to the same UID. The app can then use that business; accounts without this console-created document cannot access or create business data. Use the Firebase Auth UID for authorization, not the Google email.
+
+Use the project `provision-business` skill for a guided, confirmed Console provisioning flow.
 
 The current rules support one account per business. Do not change `ownerUid` casually; a future multi-user model should use explicitly provisioned membership records and role-based rules.
 
