@@ -1,5 +1,4 @@
 import {
-  collection,
   doc,
   onSnapshot,
   orderBy,
@@ -9,6 +8,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { businessCollection, businessDocument } from '../../lib/businessData';
 import { reversePaidAgorot, tripReceivableAgorot } from '../finance/money';
 import type { TripPaymentStatus } from '../calendar/trip';
 
@@ -56,7 +56,7 @@ export class PaymentIdempotencyConflictError extends Error {
   }
 }
 
-export const createPaymentId = () => doc(collection(db, 'payments')).id;
+export const createPaymentId = () => doc(businessCollection('payments')).id;
 
 const isSafeAgorot = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -99,8 +99,8 @@ export const createTripPayment = async (
   if (!['BANK_TRANSFER', 'CHECK', 'CASH', 'OTHER'].includes(input.method))
     throw new Error('Payment method is invalid');
 
-  const tripRef = doc(db, 'trips', input.tripId);
-  const paymentRef = doc(db, 'payments', input.paymentId);
+  const tripRef = businessDocument('trips', input.tripId);
+  const paymentRef = businessDocument('payments', input.paymentId);
   const now = Timestamp.now();
 
   return runTransaction(db, async (transaction) => {
@@ -231,8 +231,8 @@ export class PaymentReversalError extends Error {
 export const reverseTripPayment = async (paymentId: string) => {
   if (!paymentId || paymentId.includes('/'))
     throw new PaymentReversalError('Payment ID is invalid');
-  const originalRef = doc(db, 'payments', paymentId);
-  const reversalRef = doc(db, 'payments', `REV_${paymentId}`);
+  const originalRef = businessDocument('payments', paymentId);
+  const reversalRef = businessDocument('payments', `REV_${paymentId}`);
   const now = Timestamp.now();
   return runTransaction(db, async (transaction) => {
     const originalSnapshot = await transaction.get(originalRef);
@@ -249,7 +249,7 @@ export const reverseTripPayment = async (paymentId: string) => {
     )
       throw new PaymentReversalError('Only a valid original payment can be reversed');
 
-    const tripRef = doc(db, 'trips', original.tripId);
+    const tripRef = businessDocument('trips', original.tripId);
     const [tripSnapshot, existingReversalSnapshot] = await Promise.all([
       transaction.get(tripRef),
       transaction.get(reversalRef),
@@ -378,7 +378,7 @@ export const listenTripPayments = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    query(collection(db, 'payments'), where('tripId', '==', tripId)),
+    query(businessCollection('payments'), where('tripId', '==', tripId)),
     (snapshot) => {
       try {
         next(
@@ -401,7 +401,7 @@ export const listenPaymentsBetween = (
 ) =>
   onSnapshot(
     query(
-      collection(db, 'payments'),
+      businessCollection('payments'),
       where('paymentDate', '>=', Timestamp.fromDate(from)),
       where('paymentDate', '<', Timestamp.fromDate(to)),
       orderBy('paymentDate', 'desc'),

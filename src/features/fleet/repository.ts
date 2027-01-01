@@ -1,6 +1,5 @@
 import {
   addDoc,
-  collection,
   deleteField,
   doc,
   onSnapshot,
@@ -10,6 +9,7 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { businessCollection, businessDocument } from '../../lib/businessData';
 
 export type VehicleStatus = 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'OUT_OF_SERVICE';
 export type DriverStatus = 'ACTIVE' | 'INACTIVE';
@@ -160,7 +160,7 @@ const driverFields = (input: DriverInput) => ({
 
 export const listenVehicles = (next: (items: Vehicle[]) => void, fail: (error: Error) => void) =>
   onSnapshot(
-    query(collection(db, 'vehicles'), orderBy('name')),
+    query(businessCollection('vehicles'), orderBy('name')),
     (snapshot) =>
       next(
         snapshot.docs.map((vehicleDoc) => {
@@ -200,7 +200,7 @@ export const listenVehicles = (next: (items: Vehicle[]) => void, fail: (error: E
 
 export const listenDrivers = (next: (items: Driver[]) => void, fail: (error: Error) => void) =>
   onSnapshot(
-    query(collection(db, 'drivers'), orderBy('fullName')),
+    query(businessCollection('drivers'), orderBy('fullName')),
     (snapshot) =>
       next(
         snapshot.docs.map((driverDoc) => {
@@ -229,7 +229,7 @@ export const createVehicle = async (input: VehicleInput) => {
   if (input.status === 'IN_USE')
     throw new Error('Vehicle can only be marked in use through handover');
   const now = Timestamp.now();
-  return addDoc(collection(db, 'vehicles'), {
+  return addDoc(businessCollection('vehicles'), {
     ...vehicleFields(input),
     attachments: [],
     createdAt: now,
@@ -240,7 +240,7 @@ export const createVehicle = async (input: VehicleInput) => {
 export const updateVehicle = async (id: string, input: VehicleInput) => {
   validateId(id, 'Vehicle');
   validateVehicle(input);
-  const vehicleRef = doc(db, 'vehicles', id);
+  const vehicleRef = businessDocument('vehicles', id);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(vehicleRef);
     if (!snapshot.exists()) throw new Error('Vehicle does not exist');
@@ -257,7 +257,7 @@ export const updateVehicle = async (id: string, input: VehicleInput) => {
 export const createDriver = async (input: DriverInput) => {
   validateDriver(input);
   const now = Timestamp.now();
-  return addDoc(collection(db, 'drivers'), {
+  return addDoc(businessCollection('drivers'), {
     ...driverFields(input),
     createdAt: now,
     updatedAt: now,
@@ -267,7 +267,7 @@ export const createDriver = async (input: DriverInput) => {
 export const updateDriver = async (id: string, input: DriverInput) => {
   validateId(id, 'Driver');
   validateDriver(input);
-  const driverRef = doc(db, 'drivers', id);
+  const driverRef = businessDocument('drivers', id);
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(driverRef);
     if (!snapshot.exists()) throw new Error('Driver does not exist');
@@ -283,7 +283,7 @@ export const listenVehicleAssignments = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    query(collection(db, 'vehicleAssignments'), orderBy('startAt', 'desc')),
+    query(businessCollection('vehicleAssignments'), orderBy('startAt', 'desc')),
     (snapshot) => {
       const assignments: VehicleAssignment[] = [];
       for (const assignmentDoc of snapshot.docs) {
@@ -327,9 +327,9 @@ export const createVehicleAssignment = async (input: NewVehicleAssignment) => {
     throw new Error('Start mileage must be a non-negative integer');
   }
 
-  const vehicleRef = doc(db, 'vehicles', input.vehicleId);
-  const driverRef = doc(db, 'drivers', input.driverId);
-  const assignmentRef = doc(collection(db, 'vehicleAssignments'));
+  const vehicleRef = businessDocument('vehicles', input.vehicleId);
+  const driverRef = businessDocument('drivers', input.driverId);
+  const assignmentRef = doc(businessCollection('vehicleAssignments'));
   const now = Timestamp.now();
 
   await runTransaction(db, async (transaction) => {
@@ -379,7 +379,7 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
     throw new Error('End mileage must be a non-negative integer');
   }
 
-  const assignmentRef = doc(db, 'vehicleAssignments', id);
+  const assignmentRef = businessDocument('vehicleAssignments', id);
   const now = Timestamp.now();
 
   await runTransaction(db, async (transaction) => {
@@ -400,8 +400,8 @@ export const closeVehicleAssignment = async (id: string, input: VehicleAssignmen
       throw new Error('End mileage cannot be less than start mileage');
     }
 
-    const vehicleRef = doc(db, 'vehicles', String(assignment.vehicleId));
-    const driverRef = doc(db, 'drivers', String(assignment.driverId));
+    const vehicleRef = businessDocument('vehicles', String(assignment.vehicleId));
+    const driverRef = businessDocument('drivers', String(assignment.driverId));
     const [vehicleSnapshot, driverSnapshot] = await Promise.all([
       transaction.get(vehicleRef),
       transaction.get(driverRef),

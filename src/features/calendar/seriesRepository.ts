@@ -1,5 +1,4 @@
 import {
-  collection,
   doc,
   onSnapshot,
   orderBy,
@@ -9,6 +8,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { businessCollection, businessDocument } from '../../lib/businessData';
 import { findTripAssignmentConflicts } from './conflicts';
 import {
   createTrip,
@@ -183,13 +183,13 @@ const comparableSeriesInput = (input: CreateTripSeriesInput) => ({
   excludedDates: input.excludedDates ?? [],
 });
 
-export const createTripSeriesId = () => doc(collection(db, 'tripSeries')).id;
+export const createTripSeriesId = () => doc(businessCollection('tripSeries')).id;
 
 export const createTripSeries = async (id: string, input: CreateTripSeriesInput) => {
   if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
   validateSeriesInput(input);
   const now = Timestamp.now();
-  const reference = doc(db, 'tripSeries', id);
+  const reference = businessDocument('tripSeries', id);
   const expected = comparableSeriesInput(input);
   return runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(reference);
@@ -227,7 +227,7 @@ export const listenTripSeries = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    query(collection(db, 'tripSeries'), orderBy('createdAt', 'desc')),
+    query(businessCollection('tripSeries'), orderBy('createdAt', 'desc')),
     (snapshot) => {
       let items: TripSeries[];
       try {
@@ -244,7 +244,7 @@ export const listenTripSeries = (
 export const setTripSeriesActive = async (id: string, isActive: boolean) => {
   if (!id.trim() || id.includes('/')) throw new Error('Trip series ID is invalid');
   if (typeof isActive !== 'boolean') throw new Error('Trip series active state is invalid');
-  await updateDoc(doc(db, 'tripSeries', id), { isActive, updatedAt: Timestamp.now() });
+  await updateDoc(businessDocument('tripSeries', id), { isActive, updatedAt: Timestamp.now() });
 };
 
 export const updateTripSeriesTemplate = async (
@@ -304,7 +304,7 @@ export const updateTripSeriesTemplate = async (
       : { vatRateBasisPoints: input.template.vatRateBasisPoints }),
     ...(input.template.notes?.trim() ? { notes: input.template.notes.trim() } : {}),
   };
-  await updateDoc(doc(db, 'tripSeries', id), {
+  await updateDoc(businessDocument('tripSeries', id), {
     template,
     localStartTime: input.localStartTime,
     durationMinutes: input.durationMinutes,

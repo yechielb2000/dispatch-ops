@@ -1,10 +1,45 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function isBusinessOwner(businessId) {
+      return request.auth != null
+        && request.auth.uid == businessId
+        && exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid
+          == request.auth.uid;
+    }
 
-    match /{document=**} {
-      allow read, write: if signedIn();
+    match /businesses/{businessId} {
+      match /businessSettings/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /customers/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /drivers/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /payments/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /tripActivity/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /tripResourceSchedules/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /tripSeries/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /trips/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /vehicleAssignments/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
+      match /vehicles/{documentId} {
+        allow read, write: if isBusinessOwner(businessId);
+      }
     }
   }
 }

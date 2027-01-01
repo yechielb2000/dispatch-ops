@@ -13,7 +13,7 @@ Expo React Native for Android and Web, strict TypeScript, Expo Router, Tamagui, 
 - `app/`: Expo Router screens and layouts
 - `src/features/<feature>/`: feature logic and UI
 - `src/lib/`: infrastructure clients
-- `firestore.rules`: owner-only authorization; replace the placeholder UID before deployment
+- `firestore.rules`: business data is scoped under `businesses/{Firebase Auth UID}`; a console-provisioned parent document with a matching `ownerUid` is required, and clients cannot create or change that binding
 
 ## Rules
 

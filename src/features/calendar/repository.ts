@@ -1,5 +1,4 @@
 import {
-  collection,
   deleteDoc,
   deleteField,
   doc,
@@ -15,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import type { Transaction } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
+import { businessCollection, businessDocument } from '../../lib/businessData';
 import { calculateVatAgorot, tripReceivableAgorot } from '../finance/money';
 import type { Trip, TripStatus } from './trip';
 
@@ -120,7 +120,9 @@ const datesTouchedBy = (startAt: Date, endAt: Date) => {
 };
 
 export const getTripsForSeries = async (seriesId: string) => {
-  const snapshot = await getDocs(query(collection(db, 'trips'), where('seriesId', '==', seriesId)));
+  const snapshot = await getDocs(
+    query(businessCollection('trips'), where('seriesId', '==', seriesId)),
+  );
   return snapshot.docs
     .map((tripDoc) => tripFromData(tripDoc.id, tripDoc.data()))
     .sort((left, right) => left.startAt.getTime() - right.startAt.getTime());
@@ -137,7 +139,13 @@ const scheduleSpecs = (
     resourceId
       ? datesTouchedBy(trip.startAt, trip.endAt).map((date) => {
           const id = `${resource}_${resourceId}_${date}`;
-          return { id, resource, resourceId, date, ref: doc(db, 'tripResourceSchedules', id) };
+          return {
+            id,
+            resource,
+            resourceId,
+            date,
+            ref: businessDocument('tripResourceSchedules', id),
+          };
         })
       : [],
   );
@@ -326,8 +334,8 @@ const saveTripTransaction = async (
   creating: boolean,
 ) => {
   validateTrip(trip);
-  const tripRef = doc(db, 'trips', id);
-  const activityRef = doc(collection(db, 'tripActivity'));
+  const tripRef = businessDocument('trips', id);
+  const activityRef = doc(businessCollection('tripActivity'));
   const now = Timestamp.now();
 
   await runTransaction(db, async (transaction) => {
@@ -346,9 +354,9 @@ const saveTripTransaction = async (
       }
     }
 
-    const customerRef = doc(db, 'customers', trip.customerId);
-    const driverRef = trip.driverId ? doc(db, 'drivers', trip.driverId) : undefined;
-    const vehicleRef = trip.vehicleId ? doc(db, 'vehicles', trip.vehicleId) : undefined;
+    const customerRef = businessDocument('customers', trip.customerId);
+    const driverRef = trip.driverId ? businessDocument('drivers', trip.driverId) : undefined;
+    const vehicleRef = trip.vehicleId ? businessDocument('vehicles', trip.vehicleId) : undefined;
     const [customerSnapshot, driverSnapshot, vehicleSnapshot] = await Promise.all([
       transaction.get(customerRef),
       driverRef ? transaction.get(driverRef) : Promise.resolve(undefined),
@@ -582,7 +590,7 @@ export const tripFromData = (id: string, data: Record<string, unknown>): Trip =>
 };
 
 export const getTripById = async (id: string): Promise<Trip> => {
-  const snapshot = await getDoc(doc(db, 'trips', id));
+  const snapshot = await getDoc(businessDocument('trips', id));
   if (!snapshot.exists()) throw new Error(`Trip ${id} does not exist`);
   return tripFromData(snapshot.id, snapshot.data());
 };
@@ -595,7 +603,7 @@ export const listenTrips = (
 ) =>
   onSnapshot(
     query(
-      collection(db, 'trips'),
+      businessCollection('trips'),
       where('startAt', '>=', Timestamp.fromDate(from)),
       where('startAt', '<', Timestamp.fromDate(to)),
       orderBy('startAt'),
@@ -616,7 +624,7 @@ export const listenTrips = (
 export const getTripsBetween = async (from: Date, to: Date) => {
   const snapshot = await getDocs(
     query(
-      collection(db, 'trips'),
+      businessCollection('trips'),
       where('startAt', '>=', Timestamp.fromDate(from)),
       where('startAt', '<', Timestamp.fromDate(to)),
       orderBy('startAt'),
@@ -626,19 +634,19 @@ export const getTripsBetween = async (from: Date, to: Date) => {
 };
 
 export const getAllTrips = async () => {
-  const snapshot = await getDocs(query(collection(db, 'trips'), orderBy('startAt', 'desc')));
+  const snapshot = await getDocs(query(businessCollection('trips'), orderBy('startAt', 'desc')));
   return snapshot.docs.map((tripDoc) => tripFromData(tripDoc.id, tripDoc.data()));
 };
 
 export const saveGoogleCalendarEventId = (tripId: string, eventId: string) =>
-  updateDoc(doc(db, 'trips', tripId), {
+  updateDoc(businessDocument('trips', tripId), {
     googleCalendarEventId: eventId,
     calendarSyncStatus: 'synced',
   });
 
 export const listenAllTrips = (next: (items: Trip[]) => void, fail: (error: Error) => void) =>
   onSnapshot(
-    query(collection(db, 'trips'), orderBy('startAt', 'desc')),
+    query(businessCollection('trips'), orderBy('startAt', 'desc')),
     (snapshot) => {
       try {
         next(snapshot.docs.map((tripDoc) => tripFromData(tripDoc.id, tripDoc.data())));
@@ -655,7 +663,7 @@ export const listenTripActivity = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    query(collection(db, 'tripActivity'), where('tripId', '==', tripId)),
+    query(businessCollection('tripActivity'), where('tripId', '==', tripId)),
     (snapshot) => {
       try {
         const items = snapshot.docs.map((activityDoc): TripActivity => {
@@ -706,7 +714,9 @@ export const listenTripActivity = (
 const defaultSaveOptions: SaveTripOptions = { knownTrips: [], allowConflicts: false };
 
 export const createTrip = async (trip: NewTrip, options: SaveTripOptions = defaultSaveOptions) => {
-  const tripRef = options.tripId ? doc(db, 'trips', options.tripId) : doc(collection(db, 'trips'));
+  const tripRef = options.tripId
+    ? businessDocument('trips', options.tripId)
+    : doc(businessCollection('trips'));
   await saveTripTransaction(tripRef.id, trip, options, true);
   return tripRef;
 };
@@ -726,8 +736,8 @@ export const updateTripStatus = async (
   if (status === 'cancelled' && cancellationReason !== undefined && !cancellationReason.trim()) {
     throw new Error('Cancellation reason cannot be empty');
   }
-  const tripRef = doc(db, 'trips', id);
-  const activityRef = doc(collection(db, 'tripActivity'));
+  const tripRef = businessDocument('trips', id);
+  const activityRef = doc(businessCollection('tripActivity'));
   const now = Timestamp.now();
   await runTransaction(db, async (transaction) => {
     const tripSnapshot = await transaction.get(tripRef);
@@ -776,7 +786,7 @@ export const updateTripStatus = async (
 };
 
 export const deleteTrip = async (id: string, knownTrips: Trip[] = []) => {
-  const tripRef = doc(db, 'trips', id);
+  const tripRef = businessDocument('trips', id);
   const now = Timestamp.now();
   await runTransaction(db, async (transaction) => {
     const tripSnapshot = await transaction.get(tripRef);
@@ -797,7 +807,7 @@ export const deleteTrip = async (id: string, knownTrips: Trip[] = []) => {
   });
 
   const activitySnapshot = await getDocs(
-    query(collection(db, 'tripActivity'), where('tripId', '==', id)),
+    query(businessCollection('tripActivity'), where('tripId', '==', id)),
   );
   await Promise.all(activitySnapshot.docs.map((activityDoc) => deleteDoc(activityDoc.ref)));
 };

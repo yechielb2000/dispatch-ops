@@ -1,5 +1,5 @@
-import { deleteField, doc, onSnapshot, setDoc, Timestamp } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { deleteField, onSnapshot, setDoc, Timestamp } from 'firebase/firestore';
+import { businessDocument } from '../../lib/businessData';
 import { MAX_VAT_RATE_BASIS_POINTS } from '../finance/money';
 
 export type CalendarView = 'month';
@@ -17,8 +17,6 @@ export interface BusinessSettings {
 }
 
 export type BusinessSettingsInput = Omit<BusinessSettings, 'updatedAt'>;
-
-const settingsRef = doc(db, 'businessSettings', 'default');
 
 const parseSettings = (value: Record<string, unknown>): BusinessSettings => {
   const vat = value.defaultVatRateBasisPoints;
@@ -68,7 +66,7 @@ export const listenBusinessSettings = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    settingsRef,
+    businessDocument('businessSettings', 'default'),
     (snapshot) => {
       if (!snapshot.exists()) {
         next({ name: '', defaultCalendarView: 'month', calendarSyncEnabled: false });
@@ -97,7 +95,7 @@ export const saveBusinessSettings = async (input: BusinessSettingsInput) => {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     throw new Error('Business email is invalid');
   await setDoc(
-    settingsRef,
+    businessDocument('businessSettings', 'default'),
     {
       name,
       phone: input.phone?.trim() || deleteField(),

@@ -1,6 +1,5 @@
 import {
   addDoc,
-  collection,
   deleteDoc,
   doc,
   getDoc,
@@ -12,7 +11,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { businessCollection, businessDocument } from '../../lib/businessData';
 import type { TripStatus } from '../calendar/trip';
 
 export interface Customer {
@@ -74,25 +73,25 @@ const mapCustomerDoc = (customerDoc: {
 
 export const listenCustomers = (next: (items: Customer[]) => void, fail: (error: Error) => void) =>
   onSnapshot(
-    query(collection(db, 'customers'), orderBy('name')),
+    query(businessCollection('customers'), orderBy('name')),
     (snapshot) => next(snapshot.docs.map(mapCustomerDoc)),
     fail,
   );
 
 export const getCustomers = async (): Promise<Customer[]> => {
-  const snapshot = await getDocs(query(collection(db, 'customers'), orderBy('name')));
+  const snapshot = await getDocs(query(businessCollection('customers'), orderBy('name')));
   return snapshot.docs.map(mapCustomerDoc);
 };
 
 export const getCustomerById = async (id: string): Promise<Customer | null> => {
-  const snapshot = await getDoc(doc(db, 'customers', id));
+  const snapshot = await getDoc(businessDocument('customers', id));
   if (!snapshot.exists()) return null;
   return mapCustomerDoc(snapshot);
 };
 
 export const getCustomerTrips = async (customerId: string): Promise<CustomerTrip[]> => {
   const snapshot = await getDocs(
-    query(collection(db, 'trips'), where('customerId', '==', customerId)),
+    query(businessCollection('trips'), where('customerId', '==', customerId)),
   );
   const trips: CustomerTrip[] = [];
   for (const tripDoc of snapshot.docs) {
@@ -124,7 +123,7 @@ export const listenCustomerTrips = (
   fail: (error: Error) => void,
 ) =>
   onSnapshot(
-    query(collection(db, 'trips'), where('customerId', '==', customerId)),
+    query(businessCollection('trips'), where('customerId', '==', customerId)),
     (snapshot) => {
       const trips: CustomerTrip[] = [];
       for (const tripDoc of snapshot.docs) {
@@ -157,7 +156,7 @@ export const listenCustomerTrips = (
 export const createCustomer = async (input: CustomerInput) => {
   validateCustomer(input);
   const now = Timestamp.now();
-  return addDoc(collection(db, 'customers'), {
+  return addDoc(businessCollection('customers'), {
     ...customerFields(input),
     isActive: true,
     createdAt: now,
@@ -168,7 +167,7 @@ export const createCustomer = async (input: CustomerInput) => {
 export const updateCustomer = async (id: string, input: CustomerInput) => {
   validateDocumentId(id, 'Customer');
   validateCustomer(input);
-  await updateDoc(doc(db, 'customers', id), {
+  await updateDoc(businessDocument('customers', id), {
     ...customerFields(input),
     updatedAt: Timestamp.now(),
   });
@@ -177,12 +176,12 @@ export const updateCustomer = async (id: string, input: CustomerInput) => {
 export const setCustomerActive = async (id: string, isActive: boolean) => {
   validateDocumentId(id, 'Customer');
   if (typeof isActive !== 'boolean') throw new Error('Customer active state is invalid');
-  await updateDoc(doc(db, 'customers', id), { isActive, updatedAt: Timestamp.now() });
+  await updateDoc(businessDocument('customers', id), { isActive, updatedAt: Timestamp.now() });
 };
 
 export const deleteCustomer = async (id: string) => {
   validateDocumentId(id, 'Customer');
-  await deleteDoc(doc(db, 'customers', id));
+  await deleteDoc(businessDocument('customers', id));
 };
 
 const validateDocumentId = (id: string, label: string) => {

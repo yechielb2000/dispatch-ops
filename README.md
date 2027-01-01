@@ -18,7 +18,13 @@ The finance screen reports trip-date totals and payment-date ledger entries. Rep
 
 The owner can select a PNG or JPEG business logo in Settings. The app uploads it to the owner's Drive using the `drive.file` scope and stores its Drive file ID in business settings; PDF export reads the image from Drive on demand. Calendar authorization is a separate setting, off by default. After saving the enabled setting, use **Sync trips now** to create or update app trips in the owner's primary Google Calendar. Sync is manual and runs on the current device; this MVP has no server or background sync. Enable the Google Drive API and Google Calendar API and configure the OAuth consent screen/scopes for the Firebase Google OAuth clients before production use.
 
-Run `npm test` for focused domain tests, `npm run typecheck` for TypeScript validation, and `npx expo export --platform web` / `npx expo export --platform android` to verify platform bundles. The owner-only Firestore rules tests run against the emulator with `firebase emulators:exec --project dispatch-ops-rules-test --only firestore "npm test -- firestore.rules.test.ts"`.
+Run `npm test` for focused domain tests, `npm run typecheck` for TypeScript validation, and `npx expo export --platform web` / `npx expo export --platform android` to verify platform bundles. The business provisioning and isolation rules tests run against the emulator with `firebase emulators:exec --project dispatch-ops-rules-test --only firestore "npm test -- firestore.rules.test.ts"`.
+
+## Business provisioning
+
+Each business uses its CEO's Firebase Authentication UID as the business ID. The CEO must sign in with Google once so the account appears under **Firebase Console → Authentication → Users**. Copy that UID, then in **Firestore Database → Data**, create a document at `businesses/{UID}` and set its `ownerUid` field to the same UID. Optionally add a `name` field for reference. The app can then use that business; accounts without this console-created document cannot access or create business data. Use the Firebase Auth UID for authorization, not the Google email.
+
+The current rules support one account per business. Do not change `ownerUid` casually; a future multi-user model should use explicitly provisioned membership records and role-based rules.
 
 ## Windows desktop app
 
