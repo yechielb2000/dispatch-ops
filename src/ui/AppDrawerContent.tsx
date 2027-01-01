@@ -57,9 +57,26 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
           <DrawerItemList {...props} />
         </YStack>
         <YStack marginTop="auto" padding="$3" gap="$2">
-          <Paragraph color={appTheme.color.muted} fontSize="$2" numberOfLines={1} textAlign="right">
-            {user?.displayName || user?.email || ''}
-          </Paragraph>
+          <XStack alignItems="center" gap="$3" direction="ltr">
+            {user?.photoURL ? (
+              <Image
+                accessibilityLabel={t('homeUi.profileImageLabel')}
+                source={{ uri: user.photoURL }}
+                style={{ width: 36, height: 36, borderRadius: 18 }}
+              />
+            ) : (
+              <Ionicons name="person-circle-outline" size={38} color={appTheme.color.muted} />
+            )}
+            <Paragraph
+              flex={1}
+              color={appTheme.color.muted}
+              fontSize="$2"
+              numberOfLines={1}
+              textAlign={isRtl ? 'right' : 'left'}
+            >
+              {user?.displayName || user?.email || ''}
+            </Paragraph>
+          </XStack>
           {logoutError ? (
             <Paragraph color={appTheme.color.danger} fontSize="$2">
               {logoutError}
@@ -75,17 +92,17 @@ export function AppDrawerContent(props: DrawerContentComponentProps) {
               justifyContent: 'center',
               paddingHorizontal: 10,
               borderRadius: appTheme.radius.control,
-              backgroundColor: loggingOut ? appTheme.color.disabled : 'transparent',
+              backgroundColor: loggingOut ? appTheme.color.disabled : appTheme.color.dangerSoft,
             }}
           >
             <XStack alignItems="center" justifyContent="space-between">
-              <Paragraph color={loggingOut ? appTheme.color.surface : appTheme.color.ink}>
+              <Paragraph color={loggingOut ? appTheme.color.surface : appTheme.color.danger}>
                 {loggingOut ? t('common.loggingOut') : t('common.logout')}
               </Paragraph>
               <Ionicons
                 name="log-out-outline"
                 size={19}
-                color={loggingOut ? appTheme.color.surface : appTheme.color.muted}
+                color={loggingOut ? appTheme.color.surface : appTheme.color.danger}
               />
             </XStack>
           </Pressable>

@@ -255,14 +255,12 @@ export default function ReportsScreen() {
             <XStack
               flexWrap="wrap"
               alignItems="flex-end"
-              justifyContent="flex-end"
+              justifyContent="flex-start"
+              width="100%"
               gap="$2"
               direction="rtl"
               alignSelf="stretch"
             >
-              <Button theme="blue" onPress={applyFilters}>
-                {t('reportUi.show')}
-              </Button>
               <DateRangePicker
                 startDate={startDate}
                 endDate={endDate}
@@ -271,8 +269,11 @@ export default function ReportsScreen() {
                   setEndDate(end);
                 }}
               />
+              <Button theme="blue" onPress={applyFilters}>
+                {t('reportUi.show')}
+              </Button>
             </XStack>
-            <XStack flexWrap="wrap" gap="$2">
+            <XStack flexWrap="wrap" gap="$2" direction="rtl">
               <Input
                 flex={1}
                 minWidth={170}

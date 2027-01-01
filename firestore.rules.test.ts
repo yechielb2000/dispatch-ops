@@ -35,6 +35,10 @@ rulesTests('Firestore business isolation rules', () => {
       await setDoc(doc(context.firestore(), 'businesses', 'owner-uid', 'trips', 'rules-test'), {
         status: 'planned',
       });
+      await setDoc(
+        doc(context.firestore(), 'businesses', 'owner-uid', 'assistantSessions', 'rules-test'),
+        { title: 'Saved chat' },
+      );
     });
   });
 
@@ -45,6 +49,26 @@ rulesTests('Firestore business isolation rules', () => {
   it('allows an account to read and write only inside its own business path', async () => {
     const database = testEnvironment.authenticatedContext('owner-uid').firestore();
     await assertSucceeds(getDoc(doc(database, 'businesses', 'owner-uid', 'trips', 'rules-test')));
+    await assertSucceeds(
+      getDoc(doc(database, 'businesses', 'owner-uid', 'assistantSessions', 'rules-test')),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(
+          database,
+          'businesses',
+          'owner-uid',
+          'assistantSessions',
+          'rules-test',
+          'messages',
+          'message',
+        ),
+        { role: 'user', content: 'Hello' },
+      ),
+    );
+    await assertFails(
+      getDoc(doc(database, 'businesses', 'another-owner', 'assistantSessions', 'rules-test')),
+    );
     await assertSucceeds(
       setDoc(doc(database, 'businesses', 'owner-uid', 'trips', 'owner-write'), {
         status: 'planned',
@@ -70,6 +94,9 @@ rulesTests('Firestore business isolation rules', () => {
       setDoc(doc(ownerDb, 'businesses', 'owner-uid'), { ownerUid: 'unprovisioned-uid' }),
     );
     await assertFails(getDoc(doc(anonymousDb, 'businesses', 'owner-uid', 'trips', 'rules-test')));
+    await assertFails(
+      getDoc(doc(anonymousDb, 'businesses', 'owner-uid', 'assistantSessions', 'rules-test')),
+    );
     await assertFails(
       setDoc(doc(anonymousDb, 'businesses', 'owner-uid', 'trips', 'anonymous-write'), {
         status: 'planned',

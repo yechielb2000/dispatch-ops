@@ -5,6 +5,7 @@ export type BusinessCollection =
   | 'businessSettings'
   | 'customers'
   | 'drivers'
+  | 'assistantSessions'
   | 'payments'
   | 'tripActivity'
   | 'tripResourceSchedules'

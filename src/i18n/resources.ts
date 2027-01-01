@@ -2,11 +2,14 @@ export const resources = {
   he: {
     translation: {
       assistant: {
-        button: 'עוזר AI',
         openLabel: 'פתח עוזר AI',
         closeLabel: 'סגור עוזר AI',
         title: 'עוזר תפעולי AI',
         newChat: 'שיחה חדשה',
+        history: 'היסטוריית שיחות',
+        loadingHistory: 'טוען שיחות…',
+        emptyHistory: 'עדיין אין שיחות שמורות.',
+        retryHistory: 'ניסיון נוסף',
         missingApiKey:
           'מפתח Gemini API לא מוגדר בסביבת שולחן העבודה (GEMINI_API_KEY או GOOGLE_GENERATIVE_AI_API_KEY).',
         desktopOnly: 'העוזר זמין בגרסת שולחן העבודה (Electron) בלבד.',
@@ -835,6 +838,10 @@ export const resources = {
         closeLabel: 'Close AI Assistant',
         title: 'AI Operations Assistant',
         newChat: 'New Chat',
+        history: 'Chat History',
+        loadingHistory: 'Loading chats…',
+        emptyHistory: 'No saved chats yet.',
+        retryHistory: 'Try again',
         missingApiKey:
           'Gemini API key is not configured in the desktop environment (GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY).',
         desktopOnly: 'The assistant is available in the desktop (Electron) app only.',

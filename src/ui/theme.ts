@@ -34,6 +34,7 @@ const color = {
   success: '#247a54',
   warning: '#9a6400',
   danger: '#b33a3a',
+  dangerSoft: '#FCE8E8',
 } as const;
 
 export const appTheme = {

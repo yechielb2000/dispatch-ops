@@ -13,6 +13,12 @@ service cloud.firestore {
       match /businessSettings/{documentId} {
         allow read, write: if isBusinessOwner(businessId);
       }
+      match /assistantSessions/{sessionId} {
+        allow read, write: if isBusinessOwner(businessId);
+        match /messages/{messageId} {
+          allow read, write: if isBusinessOwner(businessId);
+        }
+      }
       match /customers/{documentId} {
         allow read, write: if isBusinessOwner(businessId);
       }

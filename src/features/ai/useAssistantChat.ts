@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isFirebaseAIAvailable, streamFirebaseChat } from './firebaseAiClient';
 import { dispatchToolRegistry } from './tools';
 import type { ToolConfirmationRequest } from './types';
+import {
+  appendAssistantSessionMessage,
+  createAssistantSession,
+  getAssistantSessionMessages,
+  getAssistantSessions,
+} from './assistantSessionsRepository';
+import type { AssistantSession, AssistantSessionMessage } from './assistantSessionsRepository';
 
-export interface ChatMessageItem {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-}
+export type ChatMessageItem = AssistantSessionMessage;
 
 export interface PendingConfirmation {
   request: ToolConfirmationRequest;
@@ -16,7 +19,11 @@ export interface PendingConfirmation {
 
 export function useAssistantChat(userId: string | undefined) {
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [sessions, setSessions] = useState<AssistantSession[]>([]);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [activeToolName, setActiveToolName] = useState<string | null>(null);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,10 +34,16 @@ export function useAssistantChat(userId: string | undefined) {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const userIdRef = useRef<string | undefined>(userId);
+  const activeSessionIdRef = useRef<string | null>(null);
   userIdRef.current = userId;
 
   useEffect(() => {
     setMessages([]);
+    setSessions([]);
+    setCurrentSessionId(null);
+    activeSessionIdRef.current = null;
+    setIsLoadingHistory(false);
+    setHistoryError(null);
     setError(null);
     setActiveToolName(null);
     setPendingConfirmation(null);
@@ -54,22 +67,35 @@ export function useAssistantChat(userId: string | undefined) {
     async (text: string) => {
       const trimmed = text.trim();
       const currentUid = userIdRef.current;
-      if (!trimmed || !available || isStreaming || !currentUid) return;
+      if (!trimmed || !available || isStreaming || !currentUid) return false;
 
       setError(null);
-      const userMessage: ChatMessageItem = {
-        id: `user-${Date.now()}`,
-        role: 'user',
-        content: trimmed,
-      };
       const priorMessages = messages;
-      setMessages([...priorMessages, userMessage]);
       setIsStreaming(true);
-
       const controller = new AbortController();
       abortControllerRef.current = controller;
+      let sessionId = currentSessionId;
+      let assistantResponse = '';
+      let userMessageSaved = false;
 
       try {
+        if (sessionId) {
+          const userMessage = await appendAssistantSessionMessage(sessionId, {
+            role: 'user',
+            content: trimmed,
+          });
+          userMessageSaved = true;
+          setMessages([...priorMessages, userMessage]);
+        } else {
+          const created = await createAssistantSession(trimmed);
+          sessionId = created.sessionId;
+          userMessageSaved = true;
+          setCurrentSessionId(created.sessionId);
+          activeSessionIdRef.current = created.sessionId;
+          setMessages([...priorMessages, created.message]);
+        }
+        if (controller.signal.aborted || userIdRef.current !== currentUid) return false;
+
         await streamFirebaseChat({
           messages: priorMessages.map((m) => ({ role: m.role, content: m.content })),
           userPrompt: trimmed,
@@ -77,6 +103,8 @@ export function useAssistantChat(userId: string | undefined) {
           timezone: 'Asia/Jerusalem',
           signal: controller.signal,
           onTextDelta: (delta) => {
+            assistantResponse += delta;
+            if (activeSessionIdRef.current !== sessionId) return;
             setMessages((prev) => {
               const last = prev[prev.length - 1];
               if (last && last.role === 'assistant') {
@@ -109,11 +137,31 @@ export function useAssistantChat(userId: string | undefined) {
             }
           },
         });
+        return true;
       } catch (err) {
         if (!controller.signal.aborted) {
           setError(err instanceof Error ? err.message : 'אירעה שגיאה בתקשורת עם העוזר.');
         }
+        return userMessageSaved;
       } finally {
+        if (assistantResponse.trim() && sessionId && userIdRef.current === currentUid) {
+          try {
+            const savedMessage = await appendAssistantSessionMessage(sessionId, {
+              role: 'assistant',
+              content: assistantResponse,
+            });
+            if (activeSessionIdRef.current === sessionId) {
+              setMessages((prev) => {
+                const last = prev[prev.length - 1];
+                return last?.role === 'assistant'
+                  ? [...prev.slice(0, -1), savedMessage]
+                  : [...prev, savedMessage];
+              });
+            }
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'לא ניתן לשמור את תשובת העוזר.');
+          }
+        }
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
         }
@@ -121,7 +169,7 @@ export function useAssistantChat(userId: string | undefined) {
         setActiveToolName(null);
       }
     },
-    [available, isStreaming, messages],
+    [available, currentSessionId, isStreaming, messages],
   );
 
   const abort = useCallback(() => {
@@ -140,8 +188,50 @@ export function useAssistantChat(userId: string | undefined) {
   const resetConversation = useCallback(() => {
     abort();
     setMessages([]);
+    setCurrentSessionId(null);
+    activeSessionIdRef.current = null;
     setError(null);
   }, [abort]);
+
+  const refreshHistory = useCallback(async () => {
+    const requestUserId = userIdRef.current;
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const loadedSessions = await getAssistantSessions();
+      if (userIdRef.current === requestUserId) setSessions(loadedSessions);
+    } catch (cause) {
+      if (userIdRef.current === requestUserId) {
+        setHistoryError(
+          cause instanceof Error ? cause.message : 'לא ניתן לטעון את היסטוריית השיחות.',
+        );
+      }
+    } finally {
+      if (userIdRef.current === requestUserId) setIsLoadingHistory(false);
+    }
+  }, []);
+
+  const loadSession = useCallback(async (sessionId: string) => {
+    const requestUserId = userIdRef.current;
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const savedMessages = await getAssistantSessionMessages(sessionId);
+      if (userIdRef.current !== requestUserId) return false;
+      setMessages(savedMessages);
+      setCurrentSessionId(sessionId);
+      activeSessionIdRef.current = sessionId;
+      setError(null);
+      return true;
+    } catch (cause) {
+      if (userIdRef.current === requestUserId) {
+        setHistoryError(cause instanceof Error ? cause.message : 'לא ניתן לפתוח את השיחה.');
+      }
+      return false;
+    } finally {
+      if (userIdRef.current === requestUserId) setIsLoadingHistory(false);
+    }
+  }, []);
 
   const resolveConfirmation = useCallback(
     (approved: boolean) => {
@@ -154,7 +244,10 @@ export function useAssistantChat(userId: string | undefined) {
 
   return {
     messages,
+    sessions,
     isStreaming,
+    isLoadingHistory,
+    historyError,
     activeToolName,
     pendingConfirmation,
     error,
@@ -163,6 +256,8 @@ export function useAssistantChat(userId: string | undefined) {
     sendMessage,
     abort,
     resetConversation,
+    refreshHistory,
+    loadSession,
     resolveConfirmation,
   };
 }

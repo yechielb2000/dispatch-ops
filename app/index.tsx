@@ -5,7 +5,6 @@ import { Card, Paragraph, XStack, YStack } from 'tamagui';
 import { Button } from '../src/ui/Button';
 import { H1, H2 } from '../src/ui/Headings';
 import { PageHeader } from '../src/ui/PageHeader';
-import { FontAwesome } from '@expo/vector-icons';
 import { firebaseConfigured } from '../src/lib/firebase';
 import { useSession } from '../src/features/auth/useSession';
 import { signInWithGoogle } from '../src/features/auth/googleSignIn';
@@ -577,23 +576,7 @@ export default function Home() {
     );
   return (
     <YStack flex={1} backgroundColor="$gray1">
-      <PageHeader
-        title={t('homeUi.pageTitle')}
-        actions={
-          <XStack alignItems="center" gap="$3" direction="ltr">
-            {user.photoURL ? (
-              <Image
-                accessibilityLabel={t('homeUi.profileImageLabel')}
-                source={{ uri: user.photoURL }}
-                style={{ width: 32, height: 32, borderRadius: 16 }}
-              />
-            ) : (
-              <FontAwesome name="user-circle" size={32} color="#748398" />
-            )}
-            <Paragraph>{user.displayName ?? user.email}</Paragraph>
-          </XStack>
-        }
-      />
+      <PageHeader title={t('homeUi.pageTitle')} />
       <ScrollView contentContainerStyle={{ padding: 20, alignItems: 'center' }}>
         <YStack width="100%" maxWidth={920} gap="$4">
           <OperationsCalendar

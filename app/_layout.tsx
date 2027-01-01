@@ -4,7 +4,7 @@ import { Stack } from 'expo-router';
 import { DrawerToggleButton } from '@react-navigation/drawer';
 import { tamaguiConfig } from '../tamagui.config';
 import { useEffect, useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { Heebo_400Regular } from '@expo-google-fonts/heebo/400Regular';
@@ -53,131 +53,146 @@ export default function RootLayout() {
           {loading || !user ? (
             <Stack screenOptions={{ headerShown: false }} />
           ) : (
-            <Drawer
-              drawerContent={(props) => <AppDrawerContent {...props} />}
-              screenOptions={{
-                drawerPosition: isRtl ? 'right' : 'left',
-                drawerType: permanentDrawer ? 'permanent' : 'front',
-                drawerStyle: {
-                  width: appTheme.layout.sidebarWidth,
-                  backgroundColor: appTheme.color.sidebar,
-                },
-                drawerActiveTintColor: appTheme.color.accent,
-                drawerInactiveTintColor: appTheme.color.ink,
-                drawerActiveBackgroundColor: appTheme.color.surface,
-                drawerLabelStyle: { fontFamily: 'Heebo', textAlign: isRtl ? 'right' : 'left' },
-                drawerItemStyle: { borderRadius: appTheme.radius.control, marginHorizontal: 8 },
-                headerShown: !permanentDrawer,
-                headerTitle: t('appName'),
-                headerTitleStyle: {
-                  color: appTheme.color.heading,
-                  fontFamily: 'Heebo',
-                  fontWeight: '700',
-                },
-                headerLeft: () => null,
-                headerRight: () => (
-                  <DrawerToggleButton
-                    tintColor={appTheme.color.heading}
-                    accessibilityLabel={t('navigation.openMenu')}
-                  />
-                ),
-                headerStyle: { backgroundColor: appTheme.color.surface },
-                sceneStyle: { backgroundColor: appTheme.color.canvas },
+            <View
+              style={{
+                flex: 1,
+                width: '100%',
+                minWidth: 0,
+                flexDirection: isRtl ? 'row-reverse' : 'row',
+                direction: isRtl ? 'rtl' : 'ltr',
               }}
             >
-              <Drawer.Screen
-                name="index"
-                options={{
-                  title: t('navigation.calendarTitle'),
-                  drawerLabel: t('navigation.calendar'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="calendar-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="trips"
-                options={{
-                  title: t('navigation.trips'),
-                  drawerLabel: t('navigation.trips'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="car-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="customers"
-                options={{
-                  title: t('navigation.customers'),
-                  drawerLabel: t('navigation.customers'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="people-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="fleet"
-                options={{
-                  title: t('navigation.fleet'),
-                  drawerLabel: t('navigation.fleet'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="bus-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="finance"
-                options={{
-                  title: t('navigation.finance'),
-                  drawerLabel: t('navigation.finance'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="wallet-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="reports"
-                options={{
-                  title: t('navigation.reports'),
-                  drawerLabel: t('navigation.reports'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="bar-chart-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="payments"
-                options={{
-                  title: t('navigation.payments'),
-                  drawerLabel: t('navigation.payments'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="card-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="recurrences"
-                options={{
-                  title: t('navigation.recurrences'),
-                  drawerLabel: t('navigation.recurrences'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="repeat-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-              <Drawer.Screen
-                name="settings"
-                options={{
-                  title: t('navigation.settings'),
-                  drawerLabel: t('navigation.settings'),
-                  drawerIcon: ({ color, size }) => (
-                    <Ionicons name="settings-outline" color={color} size={size} />
-                  ),
-                }}
-              />
-            </Drawer>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Drawer
+                  drawerContent={(props) => <AppDrawerContent {...props} />}
+                  screenOptions={{
+                    drawerPosition: isRtl ? 'right' : 'left',
+                    drawerType: permanentDrawer ? 'permanent' : 'front',
+                    drawerStyle: {
+                      width: appTheme.layout.sidebarWidth,
+                      backgroundColor: appTheme.color.sidebar,
+                    },
+                    drawerActiveTintColor: appTheme.color.accent,
+                    drawerInactiveTintColor: appTheme.color.ink,
+                    drawerActiveBackgroundColor: appTheme.color.surface,
+                    drawerLabelStyle: { fontFamily: 'Heebo', textAlign: isRtl ? 'right' : 'left' },
+                    drawerItemStyle: { borderRadius: appTheme.radius.control, marginHorizontal: 8 },
+                    headerShown: !permanentDrawer,
+                    headerTitle: t('appName'),
+                    headerTitleStyle: {
+                      color: appTheme.color.heading,
+                      fontFamily: 'Heebo',
+                      fontWeight: '700',
+                    },
+                    headerLeft: () => null,
+                    headerRight: () => (
+                      <DrawerToggleButton
+                        tintColor={appTheme.color.heading}
+                        accessibilityLabel={t('navigation.openMenu')}
+                      />
+                    ),
+                    headerStyle: { backgroundColor: appTheme.color.surface },
+                    sceneStyle: {
+                      backgroundColor: appTheme.color.canvas,
+                      direction: isRtl ? 'rtl' : 'ltr',
+                    },
+                  }}
+                >
+                  <Drawer.Screen
+                    name="index"
+                    options={{
+                      title: t('navigation.calendarTitle'),
+                      drawerLabel: t('navigation.calendar'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="calendar-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="trips"
+                    options={{
+                      title: t('navigation.trips'),
+                      drawerLabel: t('navigation.trips'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="car-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="customers"
+                    options={{
+                      title: t('navigation.customers'),
+                      drawerLabel: t('navigation.customers'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="people-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="fleet"
+                    options={{
+                      title: t('navigation.fleet'),
+                      drawerLabel: t('navigation.fleet'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="bus-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="finance"
+                    options={{
+                      title: t('navigation.finance'),
+                      drawerLabel: t('navigation.finance'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="wallet-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="reports"
+                    options={{
+                      title: t('navigation.reports'),
+                      drawerLabel: t('navigation.reports'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="bar-chart-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="payments"
+                    options={{
+                      title: t('navigation.payments'),
+                      drawerLabel: t('navigation.payments'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="card-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="recurrences"
+                    options={{
+                      title: t('navigation.recurrences'),
+                      drawerLabel: t('navigation.recurrences'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="repeat-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                  <Drawer.Screen
+                    name="settings"
+                    options={{
+                      title: t('navigation.settings'),
+                      drawerLabel: t('navigation.settings'),
+                      drawerIcon: ({ color, size }) => (
+                        <Ionicons name="settings-outline" color={color} size={size} />
+                      ),
+                    }}
+                  />
+                </Drawer>
+              </View>
+              <AssistantDrawer userId={user.uid} isRtl={isRtl} />
+            </View>
           )}
-          {user ? <AssistantDrawer userId={user.uid} isRtl={isRtl} /> : null}
         </Theme>
       </TamaguiProvider>
     </GestureHandlerRootView>
